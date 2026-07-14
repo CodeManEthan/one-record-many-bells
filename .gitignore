@@ -1,0 +1,12 @@
+# the demo's live mailboxes (records + archives) — runtime state, not source
+mailboxes/
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.env
