@@ -1,7 +1,7 @@
 """The RECORD half of the pattern: a durable file inbox.
 
 One message = one atomically-written JSON file in the recipient's inbox
-directory. That file is the SOLE record. The bell (see ``bell.py``) is only an
+directory. That file is the SOLE record. The bell (see ``bells/``) is only an
 attention ping and is rung AFTER the record lands.
 
 Layout::
@@ -69,11 +69,11 @@ def post(
 ) -> PostResult:
     """Write ONE record into ``to``'s inbox, then ring the bell. In that order.
 
-    The record is written to a temp file and ``os.rename``d into place, so a
-    concurrent drain never reads a half-written file: the record either exists
-    whole or does not exist at all.
+    The record is written to a temp file and ``os.replace``d into place (atomic
+    on POSIX and Windows alike), so a concurrent drain never reads a
+    half-written file: the record either exists whole or does not exist at all.
 
-    The bell is rung only after ``os.rename`` has returned — the record is
+    The bell is rung only after ``os.replace`` has returned — the record is
     already durable and drainable at the instant the bell is rung. A bell that
     raises is caught and reported as ``bell_error``; it never fails the send.
     """
@@ -96,7 +96,7 @@ def post(
     tmp.write_text(json.dumps(payload, indent=2))
 
     # --- RECORD LANDS HERE (atomic) --------------------------------------
-    os.rename(tmp, final)
+    os.replace(tmp, final)
     # --- ...and only now may the bell ring -------------------------------
 
     if verbose:
@@ -126,7 +126,7 @@ def peek(name: str, root: Path | None = None) -> list[Path]:
 def drain(name: str, root: Path | None = None) -> list[Message]:
     """Read + ARCHIVE every pending record for ``name``, oldest-first.
 
-    Drain does not delete: each consumed record is ``os.rename``d into
+    Drain does not delete: each consumed record is ``os.replace``d into
     ``mailboxes/<name>/archive/`` so the record survives its own consumption
     (grep your comms log). An unparseable file is left in place, loudly, rather
     than being lost.
@@ -142,7 +142,7 @@ def drain(name: str, root: Path | None = None) -> list[Message]:
             print(f"  notice: unreadable record left in place: {path} ({e})")
             continue
         dest = arc / path.name
-        os.rename(path, dest)
+        os.replace(path, dest)
         out.append(
             Message(
                 id=fields[0],

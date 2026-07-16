@@ -1,8 +1,9 @@
 [project]
 name = "one-record-many-bells"
-version = "0.1.0"
+version = "0.2.0"
 description = "Durable agent-to-agent comms: one file is the record; every transport is only a bell."
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = []  # the core is stdlib-only, on purpose
 
@@ -15,4 +16,5 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["inbox", "bell"]
+py-modules = ["inbox", "watcher"]
+packages = ["bells"]

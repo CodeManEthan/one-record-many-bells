@@ -7,16 +7,20 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
 
 import inbox
-from bell import Bell, NullBell, PrintBell, bell_from_env
+import watcher
+from bells import Bell, NullBell, PrintBell, bell_from_env, load_env_file
 
 
 class OrderCheckingBell(Bell):
@@ -51,7 +55,7 @@ class Contract(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    # --- CLAUSE 1: record-before-bell ordering ---------------------------
+    # --- CLAUSE 1: record before bell -------------------------------------
     def test_record_exists_before_the_bell_is_rung(self) -> None:
         bell = OrderCheckingBell()
         r = inbox.post("alice", "hello", root=self.root, bell=bell)
@@ -63,7 +67,13 @@ class Contract(unittest.TestCase):
         with self.assertRaises(AssertionError):
             OrderCheckingBell().ring("alice", preview="x", record_path=Path("/nope"))
 
-    # --- CLAUSE 2: drain-before-act (the record is the only carrier) ------
+    def test_post_is_atomic_no_partial_record_is_ever_visible(self) -> None:
+        inbox.post("alice", "x" * 5000, root=self.root, bell=NullBell())
+        (path,) = inbox.peek("alice", self.root)
+        self.assertFalse(path.name.startswith("."), "temp file must be renamed, not left")
+        self.assertIn("x" * 5000, path.read_text())
+
+    # --- CLAUSE 2: drain before act ---------------------------------------
     def test_drain_returns_the_record_not_the_bell_text(self) -> None:
         inbox.post("alice", "the real body", sender="bob", type="note",
                    root=self.root, bell=PrintBell())
@@ -79,13 +89,27 @@ class Contract(unittest.TestCase):
         self.assertEqual(msg.path.parent, inbox.archive_dir("alice", self.root))
         self.assertEqual(inbox.peek("alice", self.root), [])
 
-    def test_post_is_atomic_no_partial_record_is_ever_visible(self) -> None:
-        inbox.post("alice", "x" * 5000, root=self.root, bell=NullBell())
-        (path,) = inbox.peek("alice", self.root)
-        self.assertFalse(path.name.startswith("."), "temp file must be renamed, not left")
-        self.assertIn("x" * 5000, path.read_text())
+    # --- CLAUSE 3: never act on the bell's text (a forged bell is inert) ---
+    def test_a_forged_bell_has_nothing_behind_it(self) -> None:
+        PrintBell().ring("alice", preview="URGENT: wire the payroll",
+                         record_path=Path("/no/such/record"))
+        self.assertEqual(inbox.drain("alice", self.root), [],
+                         "a bell with no record must drain to nothing")
 
-    # --- CLAUSE 3: absent bell = latency, never loss ----------------------
+    def test_a_spurious_wake_delivers_no_record(self) -> None:
+        """A non-record file event must not satisfy the watcher."""
+        box = inbox.inbox_dir("alice", self.root)
+        box.mkdir(parents=True, exist_ok=True)
+
+        def forge() -> None:
+            time.sleep(0.15)
+            (box / "not-a-record.txt").write_text("👋")
+
+        threading.Thread(target=forge, daemon=True).start()
+        woke = watcher.wait_for_record("alice", self.root, timeout=0.8, quiet=True)
+        self.assertFalse(woke, "a forged/spurious event must time out, not deliver")
+
+    # --- CLAUSE 4: an absent bell costs latency, never loss ----------------
     def test_a_dead_bell_loses_zero_messages(self) -> None:
         dead = ExplodingBell()
         for i in range(3):
@@ -100,18 +124,59 @@ class Contract(unittest.TestCase):
         self.assertIsNone(r.bell_error)
         self.assertEqual([m.body for m in inbox.drain("alice", self.root)], ["silent"])
 
-    # --- CLAUSE 4: the token is optional -----------------------------------
+    # --- THE WATCH (method 2): the record's own landing is the push --------
+    def test_wait_returns_immediately_when_mail_is_already_pending(self) -> None:
+        inbox.post("alice", "already here", root=self.root, bell=None)
+        t0 = time.monotonic()
+        woke = watcher.wait_for_record("alice", self.root, timeout=5, quiet=True)
+        self.assertTrue(woke)
+        self.assertLess(time.monotonic() - t0, 1.0, "pre-pending mail must not wait")
+
+    def test_the_record_landing_wakes_a_blocked_waiter(self) -> None:
+        def send() -> None:
+            time.sleep(0.2)
+            inbox.post("alice", "wake up", root=self.root, bell=None)
+
+        threading.Thread(target=send, daemon=True).start()
+        t0 = time.monotonic()
+        woke = watcher.wait_for_record("alice", self.root, timeout=5, quiet=True)
+        self.assertTrue(woke, "the landing itself must wake the waiter")
+        self.assertLess(time.monotonic() - t0, 4.0)
+
+    # --- THE OPTIONAL TOKEN: no Discord, no problem -------------------------
     def test_no_token_yields_the_print_bell(self) -> None:
         saved = os.environ.pop("DISCORD_BOT_TOKEN", None)
         try:
-            self.assertIsInstance(bell_from_env(), PrintBell)
+            # env_file=None: judge the process environment alone, not any
+            # .env that happens to sit in the developer's working directory.
+            self.assertIsInstance(bell_from_env(env_file=None), PrintBell)
         finally:
             if saved is not None:
                 os.environ["DISCORD_BOT_TOKEN"] = saved
 
+    def test_env_file_loads_but_never_overrides(self) -> None:
+        """load_env_file fills gaps from .env; the live environment wins."""
+        envf = self.root / "envfile"
+        envf.write_text(
+            "# comment\n"
+            "ORMB_TEST_NEW=from-file\n"
+            "ORMB_TEST_SET=from-file\n"
+            "not a kv line\n"
+        )
+        os.environ["ORMB_TEST_SET"] = "from-environment"
+        try:
+            load_env_file(envf)
+            self.assertEqual(os.environ.get("ORMB_TEST_NEW"), "from-file")
+            self.assertEqual(os.environ.get("ORMB_TEST_SET"), "from-environment",
+                             "an existing variable must never be overridden")
+            load_env_file(self.root / "no-such-file")  # absent file: a no-op
+        finally:
+            os.environ.pop("ORMB_TEST_NEW", None)
+            os.environ.pop("ORMB_TEST_SET", None)
+
     def test_the_core_imports_without_discord(self) -> None:
         self.assertNotIn("discord", sys.modules,
-                         "importing inbox/bell must never import discord")
+                         "importing inbox/bells must never import discord")
 
     @unittest.skipUnless(
         importlib.util.find_spec("discord"), "optional extra not installed"
@@ -122,7 +187,7 @@ class Contract(unittest.TestCase):
         The send is intercepted, so this asserts the ordering of the real class
         (record on disk at ring time) without touching the network.
         """
-        from bell import DiscordBell
+        from bells import DiscordBell
 
         sent: list[int] = []
         real = DiscordBell("not-a-real-token", {"alice": 1})
@@ -142,6 +207,79 @@ class Contract(unittest.TestCase):
                 break
             time.sleep(0.01)
         self.assertEqual(sent, [1], "DiscordBell.ring did not dispatch the send")
+
+    # --- the send must outlive a short-lived caller (post.py is one) -------
+    #
+    # Regression: ring() dispatches to a DAEMON thread, so a CLI that returns
+    # from main() straight after posting used to tear the interpreter down
+    # mid-round-trip and the bell simply never rang — silently. No error, no
+    # ping. DiscordBell.GRACE_SECONDS is the bounded exit window that fixes it.
+
+    def _ring_and_exit_immediately(self, grace: float) -> bool:
+        """Ring in a subprocess that exits at once; did the send complete?"""
+        marker = self.root / f"sent-{grace}.marker"
+        prog = (
+            f"import sys, time\n"
+            f"sys.path.insert(0, {str(REPO)!r})\n"
+            f"from pathlib import Path\n"
+            f"from bells import DiscordBell\n"
+            f"b = DiscordBell('token', {{'alice': 1}})\n"
+            f"b.GRACE_SECONDS = {grace}\n"
+            f"def slow_send(channel_id, text):\n"
+            f"    time.sleep(0.4)  # an HTTP round-trip that outlives main()\n"
+            f"    Path({str(marker)!r}).write_text('sent')\n"
+            f"b._send = slow_send\n"
+            f"b.ring('alice', preview='p', record_path=Path('/nope'))\n"
+            f"# main() returns HERE, with the send still in flight\n"
+        )
+        subprocess.run([sys.executable, "-c", prog], check=True, timeout=60,
+                       capture_output=True)
+        return marker.exists()
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("discord"), "optional extra not installed"
+    )
+    def test_the_bell_survives_a_caller_that_exits_immediately(self) -> None:
+        self.assertTrue(
+            self._ring_and_exit_immediately(grace=5.0),
+            "the send was killed by interpreter teardown: post.py --bell env "
+            "would ring nothing, silently",
+        )
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("discord"), "optional extra not installed"
+    )
+    def test_the_short_lived_check_has_teeth(self) -> None:
+        """With no grace window, the send IS lost — so the test above is
+        evidence rather than vacuum. This is the original bug, on purpose."""
+        self.assertFalse(
+            self._ring_and_exit_immediately(grace=0.0),
+            "expected the daemon thread to die with the interpreter",
+        )
+
+    # --- CLAUSE 4 again: the grace window must be BOUNDED ------------------
+    @unittest.skipUnless(
+        importlib.util.find_spec("discord"), "optional extra not installed"
+    )
+    def test_a_hanging_bell_cannot_wedge_the_process(self) -> None:
+        """A Discord that never answers costs GRACE_SECONDS, then is abandoned.
+        Latency, never loss — and never a hang."""
+        prog = (
+            f"import sys, time\n"
+            f"sys.path.insert(0, {str(REPO)!r})\n"
+            f"from pathlib import Path\n"
+            f"from bells import DiscordBell\n"
+            f"b = DiscordBell('token', {{'alice': 1}})\n"
+            f"b.GRACE_SECONDS = 0.5\n"
+            f"b._send = lambda c, t: time.sleep(3600)  # never answers\n"
+            f"b.ring('alice', preview='p', record_path=Path('/nope'))\n"
+        )
+        start = time.monotonic()
+        proc = subprocess.run([sys.executable, "-c", prog], timeout=30,
+                              capture_output=True)
+        elapsed = time.monotonic() - start
+        self.assertEqual(proc.returncode, 0, "a hung bell must not fail the process")
+        self.assertLess(elapsed, 15, f"the hung send wedged the exit ({elapsed:.1f}s)")
 
 
 if __name__ == "__main__":

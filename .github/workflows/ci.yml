@@ -1,0 +1,26 @@
+name: contract
+
+# The contract, proven on every OS the README will claim — a green matrix is
+# the record; the README's cross-platform claim is only the bell.
+on: [push, pull_request]
+
+env:
+  PYTHONUTF8: "1" # Windows consoles default to a legacy codepage; the 🔔 is UTF-8
+
+jobs:
+  contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: The contract, as tests (stdlib unittest — no installs at all)
+        run: python tests/test_contract.py
+      - name: The demo, live (arm -> wake -> drain, end to end)
+        run: python demo/run.py
