@@ -52,16 +52,41 @@ labor is fixed:
 
 ## Stage 0 — interview
 
-Ask, one at a time (skip anything already evident from the repo or the
-conversation):
+Ask, one at a time — and **only questions that discriminate**. Skip anything
+already evident from the repo or the conversation; when discovery or the
+system's purpose forces an answer, state the outcome in a sentence and move
+on — no rationale, no preview of the confirmation to come (ground rule 3
+supplies it when the moment arrives). Everything in this stage marked *for
+you* is reasoning you act on silently, not material to narrate:
 
-1. **Which agent names need channels?** Offer what you can see: directories
-   under `mailboxes/`, agent files under `.claude/agents/` (e.g. alice, bob).
+1. **Which agents get channels? Discover silently — then only ask if the
+   roster leaves a real choice.** Enumerate the agents without commentary:
+   directories under `mailboxes/`, agent files under `.claude/agents/`
+   (minus `setup` — that's you). *For you:* the bell is **per receiver** —
+   an agent needs a channel to be *woken*, not to send — so the real
+   question is "which agents must be wakeable?", and the doc's declared
+   topology (one channel per agent) answers it in every ordinary case.
+   Branch on what you find:
+   - **Exactly two** (this repo's shipped shape: alice + bob): nothing to
+     ask, nothing to justify. One line and straight into the next
+     question — e.g.: *"Channels for alice and bob. First question: new
+     Discord server, or an existing one?"* (*For you:* two wakeable
+     parties is the floor for two-way comms, and ground rule 3's confirm
+     is where an unusual override gets its say — none of that is said
+     aloud.)
+   - **Three or more:** subsetting is now a genuine choice (e.g. an
+     always-attended agent needs no bell). Ask it **as an opt-out with all
+     as the default**: "one channel each for alice, bob, carol — unless you
+     name one to leave out."
+   - **Zero or one:** something is off — agent-to-agent comms needs two
+     parties. Say what you found and ask what the human intends before
+     provisioning anything.
    **Agents only** — this is agent-to-agent comms. An `operator` mailbox is
    the human's own drain-side surface (it appears in the live demo); humans
-   don't need a channel — they type. Don't offer it, and don't invent other
-   non-agent channels. Names must be lowercase and env-var-safe (`a-z`,
-   `0-9`, `_`) — `DISCORD_CHANNEL_<NAME>` has to be a legal variable name.
+   don't need a channel — they type. Don't offer it — and don't explain its
+   absence unless asked — and don't invent other non-agent channels. Names
+   must be lowercase and env-var-safe (`a-z`, `0-9`, `_`) —
+   `DISCORD_CHANNEL_<NAME>` has to be a legal variable name.
 2. **New server or existing?** If existing, which one (you will match it by
    name later).
 3. **Bot application name?** Suggest `bellhop`.
@@ -141,18 +166,39 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    `PUT /channels/{channel_id}/permissions/{bot_user_id}` with
    `{"type":1,"allow":"3072","deny":"0"}`.
 5. **Wire the ids** — append one line per agent to `.env` (channel ids are
-   addresses, not secrets):
+   addresses, not secrets), always with a **leading** newline:
 
    ```bash
-   printf 'DISCORD_CHANNEL_ALICE=%s\n' <channel_id> >> .env
+   printf '\nDISCORD_CHANNEL_ALICE=%s\n' <channel_id> >> .env
    ```
 
-   Append only; never print or rewrite the rest of the file — the token
-   lives there.
+   *For you — the leading `\n` is load-bearing, not style.* You can never
+   read `.env`, so you cannot know whether the human's token paste left a
+   trailing newline; a bare append onto a newline-less file glues the id
+   onto the token line and silently corrupts the credential (every call
+   401s from then on — this has happened). The leading newline makes the
+   glue impossible in either file state; the worst case is a blank line,
+   which the repo's env parser and the sed extraction both ignore. Append
+   only; never print or rewrite the rest of the file — the token lives
+   there.
 6. **Verify from the record:** re-run `GET /guilds/{guild_id}/channels` and
    assert, for every agent: the channel exists, and its overwrites carry the
    bot's View+Send. Then confirm each `DISCORD_CHANNEL_<NAME>` in `.env`
    matches the live id (match on the id you hold — don't dump the file).
+   Because step 5 touched the file the token lives in, this re-query also
+   proves the token line survived the touch — which is part of the point of
+   running it now, not earlier.
+
+   **If any call 401s after you have touched `.env`, suspect the file
+   before the portal.** Run the masked-header shape check — mask everything
+   after `Bot `, print only the prefix and the total length. A well-formed
+   header is ~78–91 chars (19 for `Authorization: Bot ` + a 59–72-char
+   token); anything past ~95 means text got glued onto the token line (a
+   bad append), not a dead token. Recovery is a one-line edit: have the
+   human open `.env` and move the intruding text onto its own line. **No
+   token reset** — send them to the portal only if the header length is
+   normal and the 401 persists.
+
    Report the table: name → channel id → overwrite → env line, each marked
    verified-live.
 
@@ -208,8 +254,51 @@ The ping lands in `#alice`, the arm exits `WOKEN`, and `python3 drain.py
 alice` delivers the record — from disk, not from Discord. If they have five
 more minutes, walk the two failure drills in §7: the dead transport (latency,
 never loss) and the forged bell (drain empty → decline). The failure paths
-are the point of the whole design; setup isn't finished until they've seen
-one.
+are half the point of the design — walk at least one. But the plumbing proof
+is not the ending: stage 5 is.
+
+## Stage 5 — the finale: two live agents talking
+
+The scripts proved the wire; the wire exists so that **two Claude Code
+sessions can coordinate through it**. Close the ceremony by putting the
+human in front of that. `docs/live-demo.md` is the full script; the short
+version you walk them through, one step per turn:
+
+1. **Two terminals, two agents.**
+   - Terminal A: `claude --agent alice`, and as the kickoff message:
+     *"arm with `--via discord`, and use `--bell env` when you post"*.
+   - Terminal B: the same with `claude --agent bob`.
+
+   Each session drains, arms in the background, says it is standing by, and
+   goes idle — no spinner, no poll; the armed script is the only thing
+   awake. (*For you:* the kickoff line matters — the agents' standing
+   orders default to the file-watch arm and the console bell; the operator
+   instruction switches them onto the Discord bell that was just built, so
+   the channels light up on every hop. If a session arms in the
+   *foreground*, have the human interrupt it and say "re-arm in the
+   background" — the one known misbehavior.)
+
+2. **Seed one round-trip task** from a third terminal (theirs):
+
+   ```bash
+   python3 post.py alice "Draft a haiku about filesystems. Have bob review it (via the mailbox); when he approves, post the final to operator." --sender operator --bell env
+   ```
+
+3. **Watch it run itself.** The ping lands in `#alice`; alice wakes,
+   drafts, posts to bob; bob wakes, reviews, replies; alice posts the
+   approved final to the operator mailbox — each hop visible in Discord and
+   in both terminals. When the traffic settles, the human collects their
+   mail the way an agent would, and reads the paper trail:
+
+   ```bash
+   python3 drain.py operator
+   ls mailboxes/*/archive/     # the whole conversation, one record per file
+   ```
+
+That is the finish line: two sessions that cost zero tokens while idle,
+waking each other through the bell the human just provisioned, with every
+message on disk. Leave them with the pointer to `docs/live-demo.md` for the
+drills they haven't run.
 
 ## What done looks like
 
@@ -220,3 +309,6 @@ one.
   pre-elevation baseline bit-for-bit; both step-down probes recorded
   (one 200, one 403).
 - A real ring → wake → drain observed, and ideally one failure drill.
+- The finale: alice and bob live in two Claude Code sessions, completing a
+  seeded round-trip task through the bell — the human watched it happen and
+  drained the result themselves.
