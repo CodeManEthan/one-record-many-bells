@@ -48,7 +48,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from bells.base import Bell
+from orb.bells.base import Bell
 
 # Discord rejects urllib's default User-Agent at the edge; an explicit
 # DiscordBot UA is required even for webhook posts.

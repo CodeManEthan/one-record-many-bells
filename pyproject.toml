@@ -1,16 +1,31 @@
 [project]
 name = "one-record-many-bells"
-version = "0.2.0"
-description = "Durable agent-to-agent comms: one file is the record; every transport is only a bell."
+version = "0.3.0"
+description = "Durable agent-to-agent comms: one file is the record; every transport is only a bell. Installed once, used from any project: orb init / post / drain / arm / wrap / launch."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"  # tomllib (config.toml) is stdlib from 3.11
 dependencies = []  # stdlib-only — the core AND both channels, on purpose
+
+[project.scripts]
+orb = "orb.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["inbox", "watcher", "config"]
-packages = ["bells"]
+packages = ["orb", "orb.bells"]
+
+[tool.setuptools.package-data]
+# The vendored channel-plugin fork + the init templates ship inside the
+# package; `orb setup` syncs the plugin to ~/.local/share/orb and registers
+# the marketplace THERE (a package path goes stale on upgrade).
+orb = [
+  "templates/*",
+  "plugin/.claude-plugin/*",
+  "plugin/discord/*",
+  "plugin/discord/.claude-plugin/*",
+  "plugin/discord/skills/access/*",
+  "plugin/discord/skills/configure/*",
+]

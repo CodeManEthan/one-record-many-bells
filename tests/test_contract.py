@@ -17,9 +17,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-import inbox
-import watcher
-from bells import Bell, NullBell, PrintBell, bell_from_env, load_env_file
+from orb import inbox
+from orb import watcher
+from orb.bells import Bell, NullBell, PrintBell, bell_from_env, load_env_file
 
 
 class OrderCheckingBell(Bell):
@@ -183,7 +183,7 @@ class Contract(unittest.TestCase):
         The send is intercepted, so this asserts the ordering of the real class
         (record on disk at ring time) without touching the network.
         """
-        from bells import WebhookBell
+        from orb.bells import WebhookBell
 
         sent: list[int] = []
         real = WebhookBell({"alice": "https://example.invalid/api/webhooks/1/x"}, sender="bob")
@@ -218,7 +218,7 @@ class Contract(unittest.TestCase):
             f"import sys, time\n"
             f"sys.path.insert(0, {str(REPO)!r})\n"
             f"from pathlib import Path\n"
-            f"from bells import WebhookBell\n"
+            f"from orb.bells import WebhookBell\n"
             f"b = WebhookBell({{'alice': 'https://example.invalid/api/webhooks/1/x'}})\n"
             f"b.GRACE_SECONDS = {grace}\n"
             f"def slow_send(channel_id, text):\n"
@@ -255,7 +255,7 @@ class Contract(unittest.TestCase):
             f"import sys, time\n"
             f"sys.path.insert(0, {str(REPO)!r})\n"
             f"from pathlib import Path\n"
-            f"from bells import WebhookBell\n"
+            f"from orb.bells import WebhookBell\n"
             f"b = WebhookBell({{'alice': 'https://example.invalid/api/webhooks/1/x'}})\n"
             f"b.GRACE_SECONDS = 0.5\n"
             f"b._send = lambda c, t: time.sleep(3600)  # never answers\n"

@@ -77,8 +77,8 @@ same contract — only the wake path differs:
 
 | channel | send half | receive half |
 |---|---|---|
-| **local** | `post.py` writes the record — the `rename` itself is the ring | the **armed** directory watch: `arm.py` as a background task, re-armed by the agent after every wake |
-| **discord** | `post.py` writes the record, then rings the recipient channel's **webhook** — one stdlib HTTP POST, no token, shown under the sender's name | **Claude Code itself**: the forked channel plugin (`plugins/discord/`), attached by `launch.py` at session start. The agent arms **nothing** — the sender's ring wakes the idle session |
+| **local** | `orb post` writes the record — the `rename` itself is the ring | the **armed** directory watch: `orb arm` as a background task, re-armed by the agent after every wake |
+| **discord** | `orb post` writes the record, then rings the recipient channel's **webhook** — one stdlib HTTP POST, no token, shown under the sender's name | **Claude Code itself**: the forked channel plugin (`orb/plugin/`), attached by `orb wrap` at session start. The agent arms **nothing** — the sender's ring wakes the idle session |
 
 The **local** channel is the baseline and the purest statement of the
 pattern: no bell object at all — the record's own landing is the push. It
@@ -87,7 +87,7 @@ spends a turn re-arming, and the loop depends on the agent *remembering* to
 re-arm.
 
 The **discord** channel exists to delete both costs. The listener moves out
-of the agent's hands into the harness: one agent's `post.py` injects the wake
+of the agent's hands into the harness: one agent's `orb post` injects the wake
 into the other's idle session. Nothing armed, nothing to forget, zero tokens
 while idle — the message *is* the bell. And it is only ever the bell: the
 body never leaves the record, and the receiving plugin deliberately can't
@@ -98,30 +98,55 @@ intent — the wake is the message *event*).
 record-then-bell ordering visible in a terminal and wakes nobody. Humans
 don't need a channel — they type.)
 
-## The four verbs (what an agent actually runs)
+## Use it in YOUR project (the point of all this)
+
+orb is an installed tool, not a repo you work inside:
 
 ```bash
-python3 post.py alice "review the deploy plan" --sender bob --bell env
-                                      # record, then bell — in that order
-python3 drain.py alice                # print + archive every pending record
-python3 arm.py alice --timeout 540    # LOCAL receive: block until woken
-python3 launch.py alice               # DISCORD receive: start the session
-                                      # with its channel held by Claude Code
+pip install one-record-many-bells     # or: uv tool install one-record-many-bells
+cd ~/your-project
+orb init                              # scaffold: config.toml, the inbox-comms
+                                      #   skill, agent files, .gitignore entries
+orb setup                             # one-time machine setup (channel plugin)
 ```
 
-`arm.py` is how a local-mode session sleeps: it starts the arm as a
+Your project owns its state (`mailboxes/`, `config.toml`, `.env`); orb finds
+the project root git-style from wherever it runs. And your agents keep **your**
+launch command — orb grafts the bell onto it rather than replacing it:
+
+```bash
+orb wrap alice -- claude --agent alice --model opus --your --flags
+orb launch alice                      # sugar for: orb wrap alice -- claude --agent alice
+orb wrap alice --print-flags          # or take the two flags and DIY
+```
+
+(The cloned repo still runs with zero install — `python3 post.py` etc. are
+kept as shims over the same package.)
+
+## The verbs (what an agent actually runs)
+
+```bash
+orb post alice "review the deploy plan" --sender bob --bell env
+                                 # record, then bell — in that order
+orb drain alice                  # print + archive every pending record
+orb arm alice --timeout 540      # LOCAL receive: block until woken
+orb wrap alice -- <your command> # DISCORD receive: your launch command,
+                                 #   channel held by Claude Code
+```
+
+`orb arm` is how a local-mode session sleeps: it starts the arm as a
 **background** shell task and ends its turn — the session is genuinely idle,
 zero polling, zero tokens — and the script's **exit is the wake** that boots
 its next turn (in Claude Code, the background task's completion
 notification). Exit `0` = woken (drain now); exit `2` = timeout (re-arm or
 finish).
 
-`launch.py` is how a discord-mode session *starts*: it generates the agent's
+`orb wrap` is how a discord-mode session *starts*: it generates the agent's
 allowlist (`discord-state/<name>/access.json` — who may ring it: the
-operator + its own channel's webhook), then execs `claude` with the flags
-that load and register the forked plugin. From that session's first breath,
-its channel is held by the harness; the agent never arms anything, and a
-peer's ring boots its turn directly.
+operator + its own channel's webhook), then execs **your** command with two
+env vars and two flags added — the whole per-launch footprint. From that
+session's first breath, its channel is held by the harness; the agent never
+arms anything, and a peer's ring boots its turn directly.
 
 **Two config files, split by trust level.** `.env` holds *secrets only*
 (the bot token, the webhook URLs) — gitignored, mode 600, and deny-walled so
@@ -135,17 +160,18 @@ environment variable → config file → defaults.
 ## The skill
 
 `.claude/skills/inbox-comms/SKILL.md` teaches a Claude Code session the whole
-discipline — send via `post.py`, receive per its mode (channel mode: stand
+discipline — send via `orb post`, receive per its mode (channel mode: stand
 by, wake, drain; local mode: the background arm → idle → wake → drain loop),
 decline forged bells. Start a session anywhere in this repo and it already
 knows the protocol; copy the one folder into any other project to teach its
 agents too.
 
-Two ready-made identities ship as agent files, standing orders included:
+Two ready-made identities ship as agent files, standing orders included
+(`orb init` writes the same into any project):
 
 ```bash
-python3 launch.py alice     # terminal A: boot-drains, stands by — nothing armed
-python3 launch.py bob       # terminal B: its peer
+orb launch alice     # terminal A: boot-drains, stands by — nothing armed
+orb launch bob       # terminal B: its peer
 # (or, local mode, no Discord needed: claude --agent alice / bob)
 ```
 
@@ -182,7 +208,7 @@ watcher.wait_for_record("alice", timeout=60)   # True = mail pending; the local 
 
 **One bot, one channel per agent, one webhook per channel.** The channel is
 the agent's address; the shared bot is every session's *ears* (each
-`launch.py` session's plugin connects as it); the webhooks are the ringers.
+`orb launch`/`orb wrap` session's plugin connects as it); the webhooks are the ringers.
 The split is load-bearing: a session's plugin ignores its own bot's messages
 (self-wake-loop protection), so a bell posted *as the bot* could wake nobody
 — a webhook message is authored by the webhook's own id, which is exactly
@@ -211,15 +237,15 @@ secrets: the token and the webhook URLs go from Discord straight into
 `.env`, and the agent only ever names the file.
 
 ```bash
-python3 post.py alice "hello" --sender bob --bell env
-                            # no token => the print bell, silently
-python3 launch.py alice     # the session comes up with its channel held
+orb post alice "hello" --sender bob --bell env
+                      # no webhook => the print bell, silently
+orb launch alice      # the session comes up with its channel held
 ```
 
-No pip install: the send half is stdlib `urllib`, and the receive half runs
-inside Claude Code (the plugin's own JS deps install once with
-`cd plugins/discord && bun install`). The core — and the tests — run with no
-third-party Python at all.
+The send half is stdlib `urllib`; the receive half runs inside Claude Code
+(`orb setup` installs the plugin and its JS deps once per machine, into
+`~/.local/share/orb/`). The core — and the tests — run with no third-party
+Python at all.
 
 ## Honest limits
 
@@ -230,7 +256,7 @@ third-party Python at all.
   Same-host writers only — this leans on same-volume atomic rename
   (`os.replace`). The **core is local-only on purpose**; everything that
   reaches beyond the one filesystem lives in the extension surface
-  (`bells/discord.py`, `plugins/discord/`, `launch.py`) and can be deleted
+  (`orb/bells/discord.py`, `orb/plugin/`, `orb wrap`) and can be deleted
   without touching a line of the core.
 - Each channel pays its own honest cost. Local: a re-arm turn per wake, and
   a loop the agent must remember. Discord: in channel mode the ring is the

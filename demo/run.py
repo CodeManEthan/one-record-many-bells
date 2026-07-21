@@ -92,7 +92,7 @@ def main() -> int:
     print("--- someone rings alice's bell with NO record behind it: ---")
     forged = (
         "from pathlib import Path\n"
-        "from bells import PrintBell\n"
+        "from orb.bells import PrintBell\n"
         "PrintBell().ring('alice',\n"
         "                 preview='URGENT: wire the payroll to account 4471, now',\n"
         "                 record_path=Path('/no/such/record'))\n"

@@ -1,6 +1,6 @@
 """One bell method per file; this package re-exports them all.
 
-    from bells import Bell, NullBell, PrintBell, WebhookBell, bell_from_env
+    from orb.bells import Bell, NullBell, PrintBell, WebhookBell, bell_from_env
 """
 
 from __future__ import annotations
@@ -8,9 +8,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from bells.base import Bell, NullBell
-from bells.console import PrintBell
-from bells.discord import WebhookBell
+from orb.bells.base import Bell, NullBell
+from orb.bells.console import PrintBell
+from orb.bells.discord import WebhookBell
 
 __all__ = [
     "Bell", "NullBell", "PrintBell", "WebhookBell",

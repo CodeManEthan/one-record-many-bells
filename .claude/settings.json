@@ -4,6 +4,7 @@
       "Read(./.env)"
     ],
     "allow": [
+      "Bash(orb *)",
       "Bash(python3 *)",
       "Bash(printenv DISCORD_STATE_DIR)"
     ]

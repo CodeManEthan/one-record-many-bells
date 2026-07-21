@@ -20,7 +20,7 @@ import select
 import time
 from pathlib import Path
 
-import inbox
+from orb import inbox
 
 _IN_CREATE = 0x00000100
 _IN_MOVED_TO = 0x00000080  # os.rename INTO the watched dir — how records land
