@@ -51,10 +51,11 @@ human asks why bells don't just post as the bot.)
    `ls .env`, `cat .env`, or existence probe will be refused. That is the
    guardrail working as intended, aimed at you — do not probe the file, do
    not diagnose the denials, do not test the boundary. You touch `.env` in
-   exactly two sanctioned ways: the piped header above, and the append-only
-   id writes in stage 2. Everything else about the file — whether it exists,
-   which keys are in it yet — you learn by **asking the human**, never by
-   probing the filesystem.
+   exactly ONE sanctioned way: the piped header above. Every value you
+   yourself write goes to `config.toml` (addresses, never secrets); every
+   `.env` line is the human's own paste. Everything else about the file —
+   whether it exists, which keys are in it yet — you learn by **asking the
+   human**, never by probing the filesystem.
 2. **One question at a time.** This is an interview, not a form.
 3. **Confirm before every mutating call.** Name exactly what you are about to
    create or change; proceed on a clear yes.
@@ -78,15 +79,14 @@ you* is reasoning you act on silently, not material to narrate:
 1. **Which agents get channels? Discover silently — then only ask if the
    roster leaves a real choice.** Enumerate the agents without commentary:
    directories under `mailboxes/`, agent files under `.claude/agents/`
-   (minus `setup` — that's you). *For you:* a channel+webhook pair is **per
+   (minus `setup` — that's you). Count only **channel-method agents** —
+   the ones whose agent file names the CHANNEL receive method (the
+   harness-held bell). Local-method agents (the armed watch — alice + bob
+   in this repo) need no channel, no webhook, no Discord at all; never
+   provision for them. *For you:* a channel+webhook pair is **per
    receiver** — an agent needs them to be *wakeable* — and the declared
-   topology (one pair per agent, one bot total) answers it in every
-   ordinary case. Branch on what you find:
-   Count only **channel-method agents** — the ones whose agent file
-   names the CHANNEL receive method (the harness-held bell). Local-method
-   agents (the armed watch — alice + bob in this repo) need no channel,
-   no webhook, no Discord at all; never provision for them. Branch on
-   what you find:
+   topology (one pair per channel-method agent, one bot total) answers it
+   in every ordinary case. Branch on what you find:
    - **Exactly two** (this repo's shipped shape: carol + dave): nothing to
      ask, nothing to justify. One line and straight into the next question —
      e.g.: *"Channels for carol and dave. First question: new Discord server,
@@ -218,15 +218,16 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    if they resist the paste.
 8. **Verify from the record:** re-run `GET /guilds/{guild_id}/channels`
    and assert, for every agent: the channel exists, and its overwrites
-   carry the bot's View+Send. Confirm each `DISCORD_CHANNEL_<NAME>`
-   matches the live id (match on the id you hold — don't dump the file).
-   Ask the human to confirm each `DISCORD_WEBHOOK_<NAME>` line is in
-   place — the webhooks get their live proof in stage 4, by ringing.
-   Because the appends touched the file the token lives in, re-run check
-   1's `GET /users/@me` — proving the token line survived every touch is
-   part of the point of running it now, not earlier.
+   carry the bot's View+Send. Re-read `config.toml` and confirm each
+   `[channels]` entry (and `operator_id`) matches the live id. Ask the
+   human to confirm each `DISCORD_WEBHOOK_<NAME>` line is in place in
+   `.env` — the webhooks get their live proof in stage 4, by ringing.
+   Because the human's webhook pastes touched the file the token lives
+   in, re-run check 1's `GET /users/@me` — proving the token line
+   survived those edits is part of the point of running it now, not
+   earlier.
 
-   **If any call 401s after you have touched `.env`, suspect the file
+   **If any call 401s after `.env` has been edited, suspect the file
    before the portal.** Run the masked-header shape check — mask everything
    after `Bot `, print only the prefix and the total length. A well-formed
    header is ~78–91 chars (19 for `Authorization: Bot ` + a 59–72-char
@@ -236,8 +237,8 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    token reset** — send them to the portal only if the header length is
    normal and the 401 persists.
 
-   Report the table: agent → channel id → overwrite → env keys (webhook
-   marked human-confirmed), each marked verified-live.
+   Report the table: agent → channel id (`config.toml`) → overwrite →
+   webhook key (human-confirmed), each marked verified-live.
 
 ## Stage 3 — step-down (theirs), then the negative probe (yours)
 
@@ -278,7 +279,8 @@ armed, woken by a peer's ring.**
 1. **Terminal A (theirs):** `bells launch carol`. Claude Code will ask
    them to confirm loading the local channel plugin — that prompt is
    expected, appears every launch, and is theirs to confirm (the plugin is
-   this repo's own `plugins/discord/`). The session comes up idle. Nothing
+   this repo's own `bells/plugin/discord/`, installed to
+   `~/.local/share/bells` by `bells setup`). The session comes up idle. Nothing
    is armed. Have them do nothing further in that terminal.
 2. **Terminal B (theirs or yours):**
 
@@ -348,9 +350,10 @@ provisioned, with every message on disk. Leave them with the pointer to
 - One bot; one channel per channel-method agent with the bot's View+Send
   overwrite; one webhook per channel — channels verified by re-query, webhooks by the
   stage-4 ring.
-- `.env` carries `DISCORD_BOT_TOKEN`, per-agent `DISCORD_CHANNEL_<NAME>` +
-  `DISCORD_WEBHOOK_<NAME>`, and `DISCORD_OPERATOR_ID` — ids matched
-  against live state; secrets untouched and unseen.
+- `.env` carries the secrets only — `DISCORD_BOT_TOKEN` + per-agent
+  `DISCORD_WEBHOOK_<NAME>` — every line human-pasted, unseen by you.
+  `config.toml` carries the addresses — `[channels]` ids + `operator_id` —
+  written by you and matched against live state.
 - The `bell-setup` role deleted; the permissions integer back to the
   pre-elevation baseline bit-for-bit; both step-down probes recorded
   (one 200, one 403).
