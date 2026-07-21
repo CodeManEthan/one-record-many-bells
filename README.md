@@ -57,17 +57,13 @@ A bell with no record is a defect. A record whose bell failed is a Tuesday.
 
 ```bash
 git clone https://github.com/CodeManEthan/one-record-many-bells && cd one-record-many-bells
-python3 demo/run.py
-```
-
-Three acts, ~5 seconds: **the happy path** (record → bell → wake → drain → act
-→ reply), **a dead bell** (the ring raises; the records pile up losslessly and
-the next drain delivers them all), and **a forged bell** (a ring with no record
-behind it drains to nothing and is declined). Then run the contract as tests:
-
-```bash
 python3 -m pytest tests/ -q        # or: python3 tests/test_contract.py
 ```
+
+The contract holds as tests: record-then-bell ordering, a dead bell piling
+records up losslessly for the next drain, a forged bell draining to nothing.
+The demo itself is the real thing — live Claude Code sessions sleeping,
+waking, and declining through the mailbox: `docs/live-demo.md`.
 
 ## The two channels (one record, same protocol)
 

@@ -1,9 +1,9 @@
 # Live demo — two real Claude Code sessions talking through the mailbox
 
-The scripted demo (`python3 demo/run.py`) proves the contract with toy Python
-agents. This is the real version: **two actual Claude Code sessions in two
-terminals**, coordinating through the mailbox. Nothing here is rehearsed
-output — the sessions genuinely sleep, wake, drain, and decline.
+**Two actual Claude Code sessions in two terminals**, coordinating through
+the mailbox. Nothing here is rehearsed output — the sessions genuinely
+sleep, wake, drain, and decline. (The contract itself is proven by the
+test suite: `python3 -m pytest tests/ -q`.)
 
 It runs as a progression, because the two channels are one argument:
 - **Act 1 (local):** the baseline — minimal setup, works instantly, but the

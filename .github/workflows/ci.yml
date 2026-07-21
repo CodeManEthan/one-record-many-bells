@@ -22,5 +22,3 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: The contract, as tests (stdlib unittest — no installs at all)
         run: python tests/test_contract.py
-      - name: The demo, live (arm -> wake -> drain, end to end)
-        run: python demo/run.py
