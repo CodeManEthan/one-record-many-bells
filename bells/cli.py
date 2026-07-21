@@ -338,7 +338,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             "{{CHANNELS}}", channels))
         wrote.append("config.toml")
 
-    for skill in ("inbox-comms", "channel-comms"):
+    for skill in ("inbox-comms", "channel-comms", "standby"):
         skill_dst = project / ".claude" / "skills" / skill
         if not skill_dst.exists():
             skill_dst.mkdir(parents=True)
@@ -383,10 +383,11 @@ def cmd_init(args: argparse.Namespace) -> int:
         print(f"  wrote {w}")
     if not wrote:
         print("  nothing to do — already scaffolded.")
-    print("\nLocal-method agents work now:  claude --agent <name>")
+    print("\nLocal-method agents work now:  claude --agent <name>, then type /standby")
     print("Channel-method agents (bells init --channel-agents <names>) need")
     print("docs/discord-setup.md once, then:")
     print("  bells wrap <name> -- <your claude command>   # or: bells launch <name>")
+    print("  (then /standby in the session to boot-drain and stand by)")
     print("Existing agents of your own? Teach them with the skills instead:")
     print("  .claude/skills/inbox-comms/ (local) or channel-comms/ (discord).")
     return 0
