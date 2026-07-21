@@ -20,7 +20,7 @@ labor is fixed:
 
 **The topology (state it once, don't re-justify):** ONE bot, one channel per
 agent, one webhook per channel. The bot is every session's ears (each
-`orb launch`/`orb wrap` session's plugin connects as it); the webhooks are the ringers.
+`bells launch`/`bells wrap` session's plugin connects as it); the webhooks are the ringers.
 The split is load-bearing, not style: a session's plugin ignores messages
 from its own bot (self-wake-loop protection), so a bell authored *by the
 bot* could wake nobody — a webhook message is authored by the webhook's own
@@ -207,7 +207,7 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    and re-read to verify.
 
    This is how every agent's session knows the human may ring it
-   (`orb wrap` puts it, plus the channel's own webhook id, in each
+   (`bells wrap` puts it, plus the channel's own webhook id, in each
    agent's allowlist). Skipping it leaves the allowlist webhook-only —
    your own messages in the channel wouldn't wake the agent. Say that only
    if they resist the paste.
@@ -264,13 +264,13 @@ header from ground rule 1. Read the JSON responses directly; don't assume
 This is the moment the whole ceremony exists for: **a session with nothing
 armed, woken by a peer's ring.**
 
-0. **Runtime check first:** run `orb setup` — it checks for `bun`
+0. **Runtime check first:** run `bells setup` — it checks for `bun`
    (pointing at `https://bun.sh` if absent), installs the plugin's JS deps,
    and registers + installs the channel plugin, all idempotently. Then
-   confirm the test agent's inbox is empty (`orb drain alice` — a mailbox
+   confirm the test agent's inbox is empty (`bells drain alice` — a mailbox
    path, fine to run) so a wake in this proof can only mean the test
    record.
-1. **Terminal A (theirs):** `orb launch alice`. Claude Code will ask
+1. **Terminal A (theirs):** `bells launch alice`. Claude Code will ask
    them to confirm loading the local channel plugin — that prompt is
    expected, appears every launch, and is theirs to confirm (the plugin is
    this repo's own `plugins/discord/`). The session comes up idle. Nothing
@@ -278,7 +278,7 @@ armed, woken by a peer's ring.**
 2. **Terminal B (theirs or yours):**
 
    ```bash
-   orb post alice "hello over the wire — reply to bob when you get this" --sender bob --bell env
+   bells post alice "hello over the wire — reply to bob when you get this" --sender bob --bell env
    ```
 
    The record lands first; the ring POSTs `#alice`'s webhook under bob's
@@ -312,8 +312,8 @@ sessions coordinate with nothing armed on either side**. `docs/live-demo.md`
 is the full script; the short version you walk them through, one step per
 turn:
 
-1. **Two terminals, two agents:** Terminal A `orb launch alice`,
-   Terminal B `orb launch bob` (each confirms the plugin prompt).
+1. **Two terminals, two agents:** Terminal A `bells launch alice`,
+   Terminal B `bells launch bob` (each confirms the plugin prompt).
    Both sessions sit idle. No arming, no polling, no kickoff instructions —
    their standing orders already know channel mode.
 2. **Seed one round-trip task by typing it into alice's session** (Terminal
@@ -348,7 +348,7 @@ provisioned, with every message on disk. Leave them with the pointer to
 - The `bell-setup` role deleted; the permissions integer back to the
   pre-elevation baseline bit-for-bit; both step-down probes recorded
   (one 200, one 403).
-- A real cold wake observed: an unarmed orb-launched session woken by a
+- A real cold wake observed: an unarmed bells-launched session woken by a
   webhook ring under a peer's name, drained from disk. Ideally one failure
   drill too.
 - The finale: alice and bob live in two Claude Code sessions, completing a

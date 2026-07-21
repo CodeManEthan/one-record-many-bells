@@ -2,7 +2,7 @@
 
 **One bot, one text channel per agent, one webhook per channel.** The
 channel is the agent's address. The bot is every session's *ears*: each
-`orb launch`/`orb wrap` session's plugin connects as it. The webhooks are the ringers:
+`bells launch`/`bells wrap` session's plugin connects as it. The webhooks are the ringers:
 `post.py` rings a recipient by POSTing its channel's webhook, shown under
 the sender's name. The split is load-bearing, not style — a session's
 plugin ignores messages from its own bot (self-wake-loop protection), so a
@@ -68,7 +68,7 @@ install -m 600 /dev/null .env          # Linux / macOS
 (On Windows just create `.env` in an editor — there is no chmod; the file is
 protected by your user profile's ACLs instead.)
 
-There is no sourcing step: orb reads `.env` itself,
+There is no sourcing step: bells reads `.env` itself,
 on any OS. Rules that repay their cost the first time something leaks:
 
 - `.env` is chmod **600** (where chmod exists) and gitignored (this repo's
@@ -170,7 +170,7 @@ bob = "234..."
 (Env vars `DISCORD_CHANNEL_<NAME>` / `DISCORD_OPERATOR_ID` / `MAILBOX_ROOT`
 override `config.toml` — useful for one-off runs and CI.)
 
-These feed each session's allowlist: at launch, `orb wrap` writes
+These feed each session's allowlist: at launch, `bells wrap` writes
 `discord-state/<name>/access.json` admitting exactly you and that channel's
 own webhook as ringers, with DMs disabled outright (the bot is shared — the
 channel is the only door). Leave `DISCORD_OPERATOR_ID` out and your own
@@ -183,17 +183,17 @@ The channel plugin runs on [bun](https://bun.sh). One command does the
 whole machine-level setup (plugin deps, marketplace registration, install):
 
 ```bash
-orb setup
+bells setup
 ```
 
 Then the proof — **a session with nothing armed, woken by a peer's ring**:
 
 ```bash
 # terminal 1 — alice's session comes up with its channel held by Claude Code
-orb launch alice        # confirm the plugin prompt; then touch nothing
+bells launch alice        # confirm the plugin prompt; then touch nothing
 
 # terminal 2 — ring her AS BOB
-orb post alice "hello over the wire" --sender bob --bell env
+bells post alice "hello over the wire" --sender bob --bell env
 ```
 
 (No `source .env` needed — the scripts read it themselves.)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from orb.bells.base import Bell
+from bells.transports.base import Bell
 
 
 class PrintBell(Bell):

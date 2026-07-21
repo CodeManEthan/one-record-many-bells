@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Shim: `python3 launch.py <name> ...` == `orb launch <name> ...` (kept so the
-cloned repo runs with zero install — `orb` is the first-class surface)."""
+"""Shim: `python3 launch.py <name> ...` == `bells launch <name> ...` (kept so the
+cloned repo runs with zero install — `bells` is the first-class surface)."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from orb.cli import main
+from bells.cli import main
 if __name__ == "__main__":
     raise SystemExit(main(["launch", *sys.argv[1:]]))

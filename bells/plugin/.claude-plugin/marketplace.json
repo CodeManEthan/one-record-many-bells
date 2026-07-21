@@ -1,0 +1,14 @@
+{
+  "name": "bells",
+  "description": "one-record-many-bells local marketplace \u2014 carries the vendored Discord channel-plugin fork so the channels subsystem can resolve plugin:discord@bells (registered once by bells setup via `bells setup`).",
+  "owner": {
+    "name": "one-record-many-bells"
+  },
+  "plugins": [
+    {
+      "name": "discord",
+      "description": "Forked Discord channel plugin: peer rings wake the session; bells carry no authority (see plugins/discord/UPSTREAM-VERSION).",
+      "source": "./discord"
+    }
+  ]
+}

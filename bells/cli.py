@@ -1,18 +1,18 @@
-"""orb — one record, many bells. The CLI.
+"""bells — one record, many bells. The CLI.
 
-    orb init                        scaffold comms into the CURRENT project
-    orb post alice "hi" --sender bob --bell env
-    orb drain alice                 print + archive every pending record
-    orb arm alice --timeout 3600    LOCAL receive: block until woken
-    orb wrap alice -- <your command...>
+    bells init                        scaffold comms into the CURRENT project
+    bells post alice "hi" --sender bob --bell env
+    bells drain alice                 print + archive every pending record
+    bells arm alice --timeout 3600    LOCAL receive: block until woken
+    bells wrap alice -- <your command...>
                                     DISCORD receive: run YOUR launch command
                                     with the channel grafted on
-    orb launch alice                sugar: orb wrap alice -- claude --agent alice
-    orb setup                       one-time machine setup (plugin install)
+    bells launch alice                sugar: bells wrap alice -- claude --agent alice
+    bells setup                       one-time machine setup (plugin install)
 
-orb is installed once (``pip install one-record-many-bells``) and used from
+bells is installed once (``pip install one-record-many-bells``) and used from
 inside YOUR project — the project root is discovered git-style (see
-``orb.config``), and all state (``mailboxes/``, ``config.toml``, ``.env``,
+``bells.config``), and all state (``mailboxes/``, ``config.toml``, ``.env``,
 ``discord-state/``) lives there, not in this package.
 """
 
@@ -29,11 +29,11 @@ import sys
 import time
 from pathlib import Path
 
-from orb import __version__, config, inbox, watcher
-from orb.bells import Bell, PrintBell, bell_from_env, load_env_file
+from bells import __version__, config, inbox, watcher
+from bells.transports import Bell, PrintBell, bell_from_env, load_env_file
 
-PLUGIN_ID = "discord@ormb"
-MARKETPLACE_NAME = "ormb"
+PLUGIN_ID = "discord@bells"
+MARKETPLACE_NAME = "bells"
 
 
 # ---------------------------------------------------------------- helpers
@@ -57,11 +57,11 @@ def _mailboxes(args: argparse.Namespace, project: Path) -> Path:
 def data_dir() -> Path:
     xdg = os.environ.get("XDG_DATA_HOME", "").strip()
     base = Path(xdg) if xdg else Path.home() / ".local" / "share"
-    return base / "orb"
+    return base / "bells"
 
 
 def packaged_plugin_dir() -> Path:
-    """The marketplace tree shipped inside this package (orb/plugin)."""
+    """The marketplace tree shipped inside this package (bells/plugin)."""
     return Path(__file__).resolve().parent / "plugin"
 
 
@@ -117,7 +117,7 @@ def cmd_arm(args: argparse.Namespace) -> int:
             pending = inbox.peek(args.name, root)
             if pending:
                 print(f"[{args.name}] WOKEN — {len(pending)} record(s) pending. "
-                      f"Drain now: orb drain {args.name}")
+                      f"Drain now: bells drain {args.name}")
                 return 0
             remaining = None if deadline is None else deadline - time.monotonic()
             if remaining is not None and remaining <= 0:
@@ -183,7 +183,7 @@ def _claude_bin() -> str:
 
 
 def sync_plugin_to_data_dir() -> Path:
-    """Copy the packaged marketplace tree to ``~/.local/share/orb/plugin``.
+    """Copy the packaged marketplace tree to ``~/.local/share/bells/plugin``.
 
     The marketplace is registered at the DATA DIR, never at the package or a
     repo checkout: package paths change on every upgrade/branch switch, and a
@@ -210,7 +210,7 @@ def ensure_plugin_installed(quiet: bool = False) -> bool:
                   "install it first.", file=sys.stderr)
             return False
         if not quiet:
-            print("[orb setup] installing plugin dependencies (bun install)…")
+            print("[bells setup] installing plugin dependencies (bun install)…")
         if subprocess.run(["bun", "install", "--no-summary"],
                           cwd=dst / "discord").returncode != 0:
             return False
@@ -225,7 +225,7 @@ def ensure_plugin_installed(quiet: bool = False) -> bool:
     if entry and entry.get("installLocation") not in (str(dst),):
         # Stale registration (an old checkout path). Repair loudly.
         if not quiet:
-            print(f"[orb setup] re-pointing marketplace '{MARKETPLACE_NAME}' at {dst}…")
+            print(f"[bells setup] re-pointing marketplace '{MARKETPLACE_NAME}' at {dst}…")
         subprocess.run([claude, "plugin", "uninstall", PLUGIN_ID],
                        capture_output=True)
         subprocess.run([claude, "plugin", "marketplace", "remove", MARKETPLACE_NAME],
@@ -233,7 +233,7 @@ def ensure_plugin_installed(quiet: bool = False) -> bool:
         entry = None
     if entry is None:
         if not quiet:
-            print(f"[orb setup] registering plugin marketplace '{MARKETPLACE_NAME}'…")
+            print(f"[bells setup] registering plugin marketplace '{MARKETPLACE_NAME}'…")
         if subprocess.run([claude, "plugin", "marketplace", "add", str(dst)]
                           ).returncode != 0:
             return False
@@ -243,7 +243,7 @@ def ensure_plugin_installed(quiet: bool = False) -> bool:
         installed = ""
     if f'"{PLUGIN_ID}"' not in installed:
         if not quiet:
-            print(f"[orb setup] installing {PLUGIN_ID}…")
+            print(f"[bells setup] installing {PLUGIN_ID}…")
         if subprocess.run([claude, "plugin", "install", PLUGIN_ID]).returncode != 0:
             return False
         # Default-off globally: only wrapped sessions enable it, so ordinary
@@ -263,7 +263,7 @@ def _channel_env(project: Path, name: str) -> dict[str, str] | None:
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
     if not token:
         print("Error: no DISCORD_BOT_TOKEN in .env — run the Discord setup "
-              "(docs/discord-setup.md), or use the local channel (orb arm).",
+              "(docs/discord-setup.md), or use the local channel (bells arm).",
               file=sys.stderr)
         return None
     channel = config.channel_for(name, root=project)
@@ -293,7 +293,7 @@ def cmd_wrap(args: argparse.Namespace) -> int:
         print("# plus DISCORD_BOT_TOKEN from your .env — not printed here")
         return 0
     if not args.command:
-        print("Error: orb wrap needs a command: orb wrap alice -- claude --agent alice",
+        print("Error: bells wrap needs a command: bells wrap alice -- claude --agent alice",
               file=sys.stderr)
         return 2
     if not ensure_plugin_installed(quiet=True):
@@ -304,7 +304,7 @@ def cmd_wrap(args: argparse.Namespace) -> int:
           f"state: {extra['DISCORD_STATE_DIR']}")
     print(f"[{args.name}] exec: {' '.join(shlex.quote(a) for a in argv)}")
     print(f"[{args.name}] claude will ask you to confirm loading the local "
-          "channel plugin — confirm it (it is orb's own vendored fork).")
+          "channel plugin — confirm it (it is the vendored fork this tool ships).")
     try:
         os.execvpe(argv[0], argv, env)
     except FileNotFoundError:
@@ -356,12 +356,12 @@ def cmd_init(args: argparse.Namespace) -> int:
         sp.parent.mkdir(parents=True, exist_ok=True)
         sp.write_text(json.dumps({"permissions": {
             "deny": ["Read(./.env)"],
-            "allow": ["Bash(orb *)", "Bash(printenv DISCORD_STATE_DIR)"],
+            "allow": ["Bash(bells *)", "Bash(printenv DISCORD_STATE_DIR)"],
         }}, indent=2) + "\n")
         wrote.append(".claude/settings.json")
     else:
         print("  note: .claude/settings.json exists — add yourself: "
-              'deny Read(./.env); allow "Bash(orb *)".')
+              'deny Read(./.env); allow "Bash(bells *)".')
 
     gi = project / ".gitignore"
     wanted = ["# one-record-many-bells runtime + secrets",
@@ -378,7 +378,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     if not wrote:
         print("  nothing to do — already scaffolded.")
     print("\nNext: docs/discord-setup.md (or your own bells) — then, per agent:")
-    print("  orb wrap <name> -- <your claude command>   # or: orb launch <name>")
+    print("  bells wrap <name> -- <your claude command>   # or: bells launch <name>")
     return 0
 
 
@@ -391,9 +391,9 @@ def cmd_setup(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        prog="orb", description=__doc__,
+        prog="bells", description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", action="version", version=f"orb {__version__}")
+    ap.add_argument("--version", action="version", version=f"bells {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("post", help="write a record, then ring a bell — in that order")
@@ -425,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--print-flags", action="store_true")
     p.set_defaults(fn=cmd_wrap)
 
-    p = sub.add_parser("launch", help="sugar: orb wrap <name> -- claude --agent <name>")
+    p = sub.add_parser("launch", help="sugar: bells wrap <name> -- claude --agent <name>")
     p.add_argument("name")
     p.add_argument("command", nargs=argparse.REMAINDER,
                    help="extra claude args")
@@ -441,7 +441,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = ap.parse_args(argv)
     # argparse.REMAINDER quirks: it keeps a leading "--", and it swallows
-    # trailing options (`orb wrap alice --print-flags`) — promote ours back.
+    # trailing options (`bells wrap alice --print-flags`) — promote ours back.
     cmd = getattr(args, "command", None)
     if cmd is not None:
         for flag, attr in (("--print-flags", "print_flags"),

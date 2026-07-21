@@ -19,7 +19,7 @@ It runs as a progression, because the two channels are one argument:
 
 ```bash
 git clone https://github.com/CodeManEthan/one-record-many-bells && cd one-record-many-bells
-pip install -e .                # puts the `orb` command on PATH
+pip install -e .                # puts the `bells` command on PATH
 python3 -m pytest tests/ -q     # the contract holds on this box
 rm -rf mailboxes                # clean slate
 ```
@@ -72,8 +72,8 @@ deletes.
 
 Exit both sessions. Relaunch them **through the launcher**:
 
-1. **Terminal A:** `orb launch alice` — confirm the plugin prompt.
-2. **Terminal B:** `orb launch bob` — same.
+1. **Terminal A:** `bells launch alice` — confirm the plugin prompt.
+2. **Terminal B:** `bells launch bob` — same.
 
 Each session boot-drains and stands by. **Neither arms anything.** There is
 no background task, no watch, no loop — Claude Code itself holds each
@@ -102,14 +102,14 @@ Type the same task into alice's session:
 mode, post to him with the bell suppressed:
 
 ```bash
-orb post bob "first: this one's bell was killed" --sender alice --bell none
+bells post bob "first: this one's bell was killed" --sender alice --bell none
 ```
 
 Silence. Bob sleeps on — *in this mode the ring is the wake, and there was
 no ring.* Now post a second message properly:
 
 ```bash
-orb post bob "second: this bell rings" --sender alice --bell env
+bells post bob "second: this bell rings" --sender alice --bell env
 ```
 
 Bob wakes on the second bell — and his drain delivers **both** records,
@@ -146,7 +146,7 @@ rm -rf mailboxes
   arms in the foreground, interrupt it and tell it to re-arm in the
   background.
 - **Discord mode:** if a ring doesn't wake a session, check the plugin
-  came up (`orb wrap` prints the state dir; the confirm prompt must have
+  came up (`bells wrap` prints the state dir; the confirm prompt must have
   been accepted) and that the ring rode the channel's **webhook**
   (`--bell env` with `DISCORD_WEBHOOK_<NAME>` set) — a message posted *as
   the shared bot itself* can wake nobody (the plugin drops its own bot's

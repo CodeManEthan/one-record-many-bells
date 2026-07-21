@@ -1,11 +1,11 @@
-"""Project discovery + ``config.toml`` — orb works inside YOUR project.
+"""Project discovery + ``config.toml`` — bells works inside YOUR project.
 
-orb is an installed tool, not a repo you work inside. Every project that
+bells is an installed tool, not a repo you work inside. Every project that
 uses it owns its comms state at its own root:
 
     yourproject/
       config.toml       CONFIGURATION — channel ids, operator_id, mailbox
-                        root. Committable, agent-readable. (orb init writes it.)
+                        root. Committable, agent-readable. (bells init writes it.)
       .env              SECRETS — bot token, webhook URLs. Gitignored,
                         mode 600, deny-walled, human-pasted only.
       mailboxes/        the records (gitignored)
@@ -14,9 +14,9 @@ uses it owns its comms state at its own root:
 **Discovery is git-style:** walk up from the current directory until a
 directory containing ``config.toml``, ``.env``, or ``mailboxes/`` is found;
 that directory is the project root. No marker anywhere → the cwd itself.
-``ORB_PROJECT_ROOT`` overrides discovery outright.
+``BELLS_PROJECT_ROOT`` overrides discovery outright.
 
-``config.toml`` shape (see the template ``orb init`` writes):
+``config.toml`` shape (see the template ``bells init`` writes):
 
     operator_id = "345678901234567890"
     mailbox_root = "mailboxes"          # optional
@@ -42,7 +42,7 @@ _MARKERS = ("config.toml", ".env", "mailboxes")
 
 def find_project_root(start: Path | None = None) -> Path:
     """The comms project root: env override, else git-style upward walk."""
-    override = os.environ.get("ORB_PROJECT_ROOT", "").strip()
+    override = os.environ.get("BELLS_PROJECT_ROOT", "").strip()
     if override:
         return Path(override).resolve()
     here = (start or Path.cwd()).resolve()

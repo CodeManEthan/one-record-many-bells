@@ -20,9 +20,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from orb import inbox  # noqa: E402
-from orb import watcher  # noqa: E402
-from orb.bells import PrintBell  # noqa: E402
+from bells import inbox  # noqa: E402
+from bells import watcher  # noqa: E402
+from bells.transports import PrintBell  # noqa: E402
 
 
 def main() -> int:
