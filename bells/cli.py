@@ -384,10 +384,11 @@ def cmd_init(args: argparse.Namespace) -> int:
     if not wrote:
         print("  nothing to do — already scaffolded.")
     print("\nLocal-method agents work now:  claude --agent <name>, then type /standby")
+    print("  (the kickoff — an unkicked local agent never arms)")
     print("Channel-method agents (bells init --channel-agents <names>) need")
     print("docs/discord-setup.md once, then:")
     print("  bells wrap <name> -- <your claude command>   # or: bells launch <name>")
-    print("  (then /standby in the session to boot-drain and stand by)")
+    print("  (nothing to type — the first ring starts their first turn)")
     print("Existing agents of your own? Teach them with the skills instead:")
     print("  .claude/skills/inbox-comms/ (local) or channel-comms/ (discord).")
     return 0

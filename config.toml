@@ -1,0 +1,17 @@
+# config.toml — CONFIGURATION (addresses + settings). Committable, agent-readable.
+# Secrets NEVER go here — the bot token and webhook URLs live in .env
+# (gitignored, mode 600, deny-walled). See docs/discord-setup.md.
+
+# Your own Discord user id -> you may ring every agent
+# (Discord: Settings -> Advanced -> Developer Mode on; right-click yourself -> Copy User ID)
+operator_id = "1435782262011596800"
+
+# Optional: relocate the mailboxes (default: mailboxes/ next to the scripts).
+# A relative path is resolved against the repo root, not your cwd.
+#mailbox_root = "mailboxes"
+
+# Each CHANNEL-method agent's inbox channel id (right-click channel ->
+# Copy Channel ID). Local-method agents (alice, bob) need no entry.
+[channels]
+carol = "1528986966010499184"
+dave = "1528986966849355786"

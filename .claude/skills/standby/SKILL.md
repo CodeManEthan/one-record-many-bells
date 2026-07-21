@@ -1,6 +1,6 @@
 ---
 name: standby
-description: Report for mailbox duty — the kickoff for an agent session. Invoke as the session's first message (type /standby after launching an agent); the agent boot-drains and stands by per its own agent file. Teaches nothing — the agent file carries the full protocol.
+description: Report for mailbox duty — the kickoff a LOCAL-method agent session requires as its first message (an unkicked local agent never arms its watch). Channel-method sessions don't need it (the first ring starts their first turn) but may use it for an eager boot-drain. Teaches nothing — the agent file carries the full protocol.
 ---
 
 # standby — report for duty

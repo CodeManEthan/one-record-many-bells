@@ -63,9 +63,9 @@ python3 -m pytest tests/ -q        # or: python3 tests/test_contract.py
 The contract holds as tests: record-then-bell ordering, a dead bell piling
 records up losslessly for the next drain, a forged bell draining to nothing.
 The demo is the real thing — launch two of the shipped agents in two
-terminals (`claude --agent alice` / `bob`), type `/standby` in each, then a
-task into one, and watch them sleep, wake, drain, and decline through the
-mailbox.
+terminals (`claude --agent alice` / `bob`), type `/standby` in each (the
+local method's kickoff), then a task into one, and watch them sleep, wake,
+drain, and decline through the mailbox.
 
 ## The two channels (one record, same protocol)
 
@@ -185,10 +185,13 @@ bells launch carol     # channel method: stands by — nothing armed
 bells launch dave      #   its peer (needs docs/discord-setup.md once)
 ```
 
-Then type **`/standby`** as each session's first message — the kickoff
-that has the agent boot-drain and stand by (a system prompt can't act
-until a first turn starts it; the skill teaches nothing, it just begins
-the loop the agent file specifies).
+**Local sessions need a kickoff:** type **`/standby`** as the first
+message — a system prompt can't act until a first turn starts it, and an
+unkicked local agent never arms (the skill teaches nothing; it just
+begins the loop the agent file specifies). **Channel sessions need
+nothing:** they are reachable from birth — the first ring starts their
+first turn, and drain-first catches any backlog. (`/standby` works there
+too if you want an eager boot-drain; it's just not required.)
 
 Hand any pair a round-trip task and it runs itself — and the failure paths
 are worth watching too: suppress a bell (`--bell none`) and see the record

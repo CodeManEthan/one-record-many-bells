@@ -280,9 +280,12 @@ armed, woken by a peer's ring.**
    them to confirm loading the local channel plugin — that prompt is
    expected, appears every launch, and is theirs to confirm (the plugin is
    this repo's own `bells/plugin/discord/`, installed to
-   `~/.local/share/bells` by `bells setup`). Have them type `/standby` as
-   the first message: carol boot-drains (empty) and stands by. Nothing is
-   armed. Then have them do nothing further in that terminal.
+   `~/.local/share/bells` by `bells setup`). The session comes up idle.
+   Nothing is armed, and nothing needs typing — a channel session is
+   reachable from birth (the ring itself starts its first turn; `/standby`
+   is the LOCAL method's kickoff, not this one's). A never-prompted
+   session makes the cold-wake proof stronger. Have them do nothing
+   further in that terminal.
 2. **Terminal B (theirs or yours):**
 
    ```bash
@@ -321,10 +324,10 @@ it, one step per turn:
 
 1. **Two terminals, two channel-native agents:** Terminal A
    `bells launch carol`, Terminal B `bells launch dave` (each confirms
-   the plugin prompt, then types `/standby` — the kickoff: each agent
-   boot-drains and stands by). Both sessions sit idle. No arming, no
-   polling, no task instructions — each agent file is self-standing and
-   carries the whole channel method.
+   the plugin prompt; nothing to type — a channel session is reachable
+   from birth, and the first ring starts its first turn). Both sessions
+   sit idle. No arming, no polling, no kickoff — each agent file is
+   self-standing and carries the whole channel method.
 2. **Seed one round-trip task by typing it into carol's session** (Terminal
    A — a human instruction, not a bell):
 
