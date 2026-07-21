@@ -62,8 +62,9 @@ python3 -m pytest tests/ -q        # or: python3 tests/test_contract.py
 
 The contract holds as tests: record-then-bell ordering, a dead bell piling
 records up losslessly for the next drain, a forged bell draining to nothing.
-The demo itself is the real thing — live Claude Code sessions sleeping,
-waking, and declining through the mailbox: `docs/live-demo.md`.
+The demo is the real thing — launch two of the shipped agents in two
+terminals (`claude --agent alice` / `bob`), type a task into one, and watch
+them sleep, wake, drain, and decline through the mailbox.
 
 ## The two channels (one record, same protocol)
 
@@ -183,8 +184,10 @@ bells launch carol     # channel method: drains, stands by — nothing armed
 bells launch dave      #   its peer (needs docs/discord-setup.md once)
 ```
 
-`docs/live-demo.md` is the stage runbook: two real Claude Code sessions
-coordinating through the mailbox, failure paths included.
+Hand any pair a round-trip task and it runs itself — and the failure paths
+are worth watching too: suppress a bell (`--bell none`) and see the record
+wait losslessly; type a forged ping into an agent's channel and see it
+drain nothing and decline.
 
 ## The API
 

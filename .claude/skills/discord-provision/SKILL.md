@@ -306,18 +306,17 @@ explicitly: fix it now in this session, or record exactly what was observed
 and finish the ceremony on the record's guarantee. Never silently drift
 from provisioning into a refactor.
 
-If they have five more minutes, walk a failure drill from
-`docs/live-demo.md`: the dead transport (latency, never loss) or the forged
-bell (a ping with no record behind it — the session wakes, drains nothing,
-declines). The failure paths are half the point of the design — walk at
-least one. But the plumbing proof is not the ending: stage 5 is.
+If they have five more minutes, walk a failure drill: the dead transport
+(post with `--bell none` — latency, never loss) or the forged bell (type a
+ping into the agent's channel yourself — the session wakes, drains
+nothing, declines). The failure paths are half the point of the design —
+walk at least one. But the plumbing proof is not the ending: stage 5 is.
 
 ## Stage 5 — the finale: two live agents talking
 
 The proof showed one wake; the system exists so that **two Claude Code
-sessions coordinate with nothing armed on either side**. `docs/live-demo.md`
-is the full script; the short version you walk them through, one step per
-turn:
+sessions coordinate with nothing armed on either side**. Walk them through
+it, one step per turn:
 
 1. **Two terminals, two channel-native agents:** Terminal A
    `bells launch carol`, Terminal B `bells launch dave` (each confirms
@@ -342,8 +341,8 @@ turn:
 
 That is the finish line: two sessions that cost zero tokens while idle and
 armed nothing at all, waking each other through the bells the human just
-provisioned, with every message on disk. Leave them with the pointer to
-`docs/live-demo.md` for the drills they haven't run.
+provisioned, with every message on disk. Leave them with the drills they
+haven't run (the dead bell, the forged ping — stage 4's coda).
 
 ## What done looks like
 
