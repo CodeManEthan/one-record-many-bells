@@ -325,38 +325,44 @@ def cmd_init(args: argparse.Namespace) -> int:
     """Scaffold comms into the CURRENT project (never overwrites)."""
     project = Path.cwd()
     tpl = Path(__file__).resolve().parent / "templates"
-    agents = args.agents or ["alice", "bob"]
+    local_agents = args.agents or ["alice", "bob"]
+    channel_agents = args.channel_agents or []
     wrote: list[str] = []
 
     cfgp = project / "config.toml"
     if not cfgp.exists():
-        channels = "\n".join(f'{a} = ""' for a in agents)
+        # Only channel-method agents need a Discord channel id.
+        channels = "\n".join(f'{a} = ""' for a in channel_agents) or \
+            '# <name> = ""   (channel-method agents only)'
         cfgp.write_text((tpl / "config.toml").read_text().replace(
             "{{CHANNELS}}", channels))
         wrote.append("config.toml")
 
-    skill_dst = project / ".claude" / "skills" / "inbox-comms"
-    if not skill_dst.exists():
-        skill_dst.mkdir(parents=True)
-        shutil.copy(tpl / "inbox-comms-SKILL.md", skill_dst / "SKILL.md")
-        wrote.append(".claude/skills/inbox-comms/SKILL.md")
+    for skill in ("inbox-comms", "channel-comms"):
+        skill_dst = project / ".claude" / "skills" / skill
+        if not skill_dst.exists():
+            skill_dst.mkdir(parents=True)
+            shutil.copy(tpl / f"{skill}-SKILL.md", skill_dst / "SKILL.md")
+            wrote.append(f".claude/skills/{skill}/SKILL.md")
 
     agents_dir = project / ".claude" / "agents"
     agents_dir.mkdir(parents=True, exist_ok=True)
-    agent_tpl = (tpl / "agent.md").read_text()
-    for a in agents:
-        p = agents_dir / f"{a}.md"
-        if not p.exists():
-            peers = ", ".join(x for x in agents if x != a) or "your peers"
-            p.write_text(agent_tpl.replace("{{NAME}}", a).replace("{{PEERS}}", peers))
-            wrote.append(f".claude/agents/{a}.md")
+    everyone = [*local_agents, *channel_agents]
+    for method, names in (("local", local_agents), ("channel", channel_agents)):
+        agent_tpl = (tpl / f"agent-{method}.md").read_text()
+        for a in names:
+            p = agents_dir / f"{a}.md"
+            if not p.exists():
+                peers = ", ".join(x for x in everyone if x != a) or "your peers"
+                p.write_text(agent_tpl.replace("{{NAME}}", a).replace("{{PEERS}}", peers))
+                wrote.append(f".claude/agents/{a}.md")
 
     sp = project / ".claude" / "settings.json"
     if not sp.exists():
         sp.parent.mkdir(parents=True, exist_ok=True)
         sp.write_text(json.dumps({"permissions": {
             "deny": ["Read(./.env)"],
-            "allow": ["Bash(bells *)", "Bash(printenv DISCORD_STATE_DIR)"],
+            "allow": ["Bash(bells *)"],
         }}, indent=2) + "\n")
         wrote.append(".claude/settings.json")
     else:
@@ -377,8 +383,12 @@ def cmd_init(args: argparse.Namespace) -> int:
         print(f"  wrote {w}")
     if not wrote:
         print("  nothing to do — already scaffolded.")
-    print("\nNext: docs/discord-setup.md (or your own bells) — then, per agent:")
+    print("\nLocal-method agents work now:  claude --agent <name>")
+    print("Channel-method agents (bells init --channel-agents <names>) need")
+    print("docs/discord-setup.md once, then:")
     print("  bells wrap <name> -- <your claude command>   # or: bells launch <name>")
+    print("Existing agents of your own? Teach them with the skills instead:")
+    print("  .claude/skills/inbox-comms/ (local) or channel-comms/ (discord).")
     return 0
 
 
@@ -433,7 +443,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("init", help="scaffold comms into the current project")
     p.add_argument("--agents", nargs="*", default=None,
-                   help="agent names (default: alice bob)")
+                   help="local-method agent names (default: alice bob)")
+    p.add_argument("--channel-agents", nargs="*", default=None,
+                   help="channel-method (discord bell) agent names (default: none)")
     p.set_defaults(fn=cmd_init)
 
     p = sub.add_parser("setup", help="one-time machine setup: install the channel plugin")

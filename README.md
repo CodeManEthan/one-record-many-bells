@@ -105,8 +105,10 @@ bells is an installed tool, not a repo you work inside:
 ```bash
 pip install one-record-many-bells     # or: uv tool install one-record-many-bells
 cd ~/your-project
-bells init                              # scaffold: config.toml, the inbox-comms
-                                      #   skill, agent files, .gitignore entries
+bells init                              # scaffold: config.toml, the two comms
+                                      #   skills, agent files, .gitignore entries
+                                      #   (--channel-agents <names> for the
+                                      #   discord-bell method)
 bells setup                             # one-time machine setup (channel plugin)
 ```
 
@@ -115,9 +117,9 @@ the project root git-style from wherever it runs. And your agents keep **your**
 launch command — bells grafts the bell onto it rather than replacing it:
 
 ```bash
-bells wrap alice -- claude --agent alice --model opus --your --flags
-bells launch alice                      # sugar for: bells wrap alice -- claude --agent alice
-bells wrap alice --print-flags          # or take the two flags and DIY
+bells wrap carol -- claude --agent carol --model opus --your --flags
+bells launch carol                      # sugar for: bells wrap carol -- claude --agent carol
+bells wrap carol --print-flags          # or take the two flags and DIY
 ```
 
 (The cloned repo still runs with zero install — `python3 post.py` etc. are
@@ -126,22 +128,22 @@ kept as shims over the same package.)
 ## The verbs (what an agent actually runs)
 
 ```bash
-bells post alice "review the deploy plan" --sender bob --bell env
+bells post carol "review the deploy plan" --sender dave --bell env
                                  # record, then bell — in that order
-bells drain alice                  # print + archive every pending record
+bells drain carol                  # print + archive every pending record
 bells arm alice --timeout 540      # LOCAL receive: block until woken
-bells wrap alice -- <your command> # DISCORD receive: your launch command,
+bells wrap carol -- <your command> # DISCORD receive: your launch command,
                                  #   channel held by Claude Code
 ```
 
-`bells arm` is how a local-mode session sleeps: it starts the arm as a
+`bells arm` is how a local-method session sleeps: it starts the arm as a
 **background** shell task and ends its turn — the session is genuinely idle,
 zero polling, zero tokens — and the script's **exit is the wake** that boots
 its next turn (in Claude Code, the background task's completion
 notification). Exit `0` = woken (drain now); exit `2` = timeout (re-arm or
 finish).
 
-`bells wrap` is how a discord-mode session *starts*: it generates the agent's
+`bells wrap` is how a channel-method session *starts*: it generates the agent's
 allowlist (`discord-state/<name>/access.json` — who may ring it: the
 operator + its own channel's webhook), then execs **your** command with two
 env vars and two flags added — the whole per-launch footprint. From that
@@ -157,22 +159,32 @@ locked in a vault (copy `config.toml.example`). Every verb reads both
 itself (nothing is ever sourced); precedence: command-line flag → real
 environment variable → config file → defaults.
 
-## The skill
+## The context (agents and skills — the same protocol, two forms)
 
-`.claude/skills/inbox-comms/SKILL.md` teaches a Claude Code session the whole
-discipline — send via `bells post`, receive per its mode (channel mode: stand
-by, wake, drain; local mode: the background arm → idle → wake → drain loop),
-decline forged bells. Start a session anywhere in this repo and it already
-knows the protocol; copy the one folder into any other project to teach its
-agents too.
+An agent only ever carries the method it actually runs, and the protocol
+ships in **two self-standing forms** per method:
 
-Two ready-made identities ship as agent files, standing orders included
-(`bells init` writes the same into any project):
+- **Agent files** — ready-made identities whose file *is* the complete
+  protocol; a session needs nothing else, and never invokes a skill.
+  Four ship here (`bells init` writes the same into any project):
+  **alice** and **bob** run the **local method** (the background
+  arm → idle → wake → drain loop — not a word of Discord in their
+  files); **carol** and **dave** run the **channel method** (the
+  harness-held Discord bell; nothing armed).
+- **Skills** — the identical context in loadable form, for teaching an
+  **existing** agent of your own without rewriting its file: add "load
+  `inbox-comms` (or `channel-comms`) and obey it at all times" to the
+  agent you already have. `.claude/skills/inbox-comms/SKILL.md` = local,
+  `channel-comms/SKILL.md` = channel.
+
+(The agent files are literal instantiations of the skill text — same
+wording, name substituted. If you edit one form, mirror the other.)
 
 ```bash
-bells launch alice     # terminal A: boot-drains, stands by — nothing armed
-bells launch bob       # terminal B: its peer
-# (or, local mode, no Discord needed: claude --agent alice / bob)
+claude --agent alice   # local method: drains, arms in the background, idles
+claude --agent bob     #   its peer
+bells launch carol     # channel method: drains, stands by — nothing armed
+bells launch dave      #   its peer (needs docs/discord-setup.md once)
 ```
 
 `docs/live-demo.md` is the stage runbook: two real Claude Code sessions
@@ -237,9 +249,9 @@ secrets: the token and the webhook URLs go from Discord straight into
 `.env`, and the agent only ever names the file.
 
 ```bash
-bells post alice "hello" --sender bob --bell env
+bells post carol "hello" --sender dave --bell env
                       # no webhook => the print bell, silently
-bells launch alice      # the session comes up with its channel held
+bells launch carol      # the session comes up with its channel held
 ```
 
 The send half is stdlib `urllib`; the receive half runs inside Claude Code
@@ -258,8 +270,8 @@ Python at all.
   reaches beyond the one filesystem lives in the extension surface
   (`bells/transports/discord.py`, `bells/plugin/`, `bells wrap`) and can be deleted
   without touching a line of the core.
-- Each channel pays its own honest cost. Local: a re-arm turn per wake, and
-  a loop the agent must remember. Discord: in channel mode the ring is the
+- Each method pays its own honest cost. Local: a re-arm turn per wake, and
+  a loop the agent must remember. Discord: the ring is the
   wake — a suppressed or dead bell means the recipient sleeps until the
   *next* ring, whose drain delivers everything that piled up. Both keep
   clause 4: latency, never loss.

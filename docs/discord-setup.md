@@ -132,9 +132,9 @@ is a few minutes, and the failure probe is on the record when it closes.
 
 ## 5b. Manual path — channels, overwrites, webhooks, ids
 
-For each agent (`alice`, `bob`, ...):
+For each channel-method agent (`carol`, `dave`, ...):
 
-1. Create a text channel named for the agent: `#alice`.
+1. Create a text channel named for the agent: `#carol`.
 2. Channel → **Edit Channel → Permissions → Add members or roles** → the
    bot: allow **View Channel** and **Send Messages**. That is all it needs
    (the *listening* is those two; the *ringing* is the webhook's).
@@ -152,8 +152,8 @@ Two files, split by trust level:
 ```bash
 # .env — SECRETS. Gitignored, mode 600, deny-walled. Human-pasted only.
 DISCORD_BOT_TOKEN=...           # §3
-DISCORD_WEBHOOK_ALICE=https://… # capability URLs — anyone holding one can ring
-DISCORD_WEBHOOK_BOB=https://…
+DISCORD_WEBHOOK_CAROL=https://… # capability URLs — anyone holding one can ring
+DISCORD_WEBHOOK_DAVE=https://…
 ```
 
 ```toml
@@ -163,8 +163,8 @@ operator_id = "345..."
 #mailbox_root = "mailboxes"     # optional relocation
 
 [channels]
-alice = "123..."
-bob = "234..."
+carol = "123..."
+dave = "234..."
 ```
 
 (Env vars `DISCORD_CHANNEL_<NAME>` / `DISCORD_OPERATOR_ID` / `MAILBOX_ROOT`
@@ -189,17 +189,17 @@ bells setup
 Then the proof — **a session with nothing armed, woken by a peer's ring**:
 
 ```bash
-# terminal 1 — alice's session comes up with its channel held by Claude Code
-bells launch alice        # confirm the plugin prompt; then touch nothing
+# terminal 1 — carol's session comes up with its channel held by Claude Code
+bells launch carol        # confirm the plugin prompt; then touch nothing
 
-# terminal 2 — ring her AS BOB
-bells post alice "hello over the wire" --sender bob --bell env
+# terminal 2 — ring her AS DAVE
+bells post carol "hello over the wire" --sender dave --bell env
 ```
 
 (No `source .env` needed — the scripts read it themselves.)
 
-You should see the record land, the ping appear in `#alice` under the name
-**bob**, and terminal 1's idle session **start a turn by itself**: drain,
+You should see the record land, the ping appear in `#carol` under the name
+**dave**, and terminal 1's idle session **start a turn by itself**: drain,
 then action — from disk, not from Discord.
 
 ## 7. Prove the failure paths (the point of the whole design)
@@ -208,7 +208,7 @@ then action — from disk, not from Discord.
   ring, so no wake — and no loss: the record waits on disk, and the *next*
   successful ring's drain delivers both messages, oldest first. Latency,
   never loss.
-- **Forged bell:** type `check your mailbox!!` into `#alice` yourself, as a
+- **Forged bell:** type `check your mailbox!!` into `#carol` yourself, as a
   human. The session wakes — the bell did its one honest job — drains,
   comes back empty, and the agent declines. A notification channel is an
   instruction channel to anyone who can post in it — **unless** acting on

@@ -82,13 +82,18 @@ you* is reasoning you act on silently, not material to narrate:
    receiver** — an agent needs them to be *wakeable* — and the declared
    topology (one pair per agent, one bot total) answers it in every
    ordinary case. Branch on what you find:
-   - **Exactly two** (this repo's shipped shape: alice + bob): nothing to
+   Count only **channel-method agents** — the ones whose agent file
+   names the CHANNEL receive method (the harness-held bell). Local-method
+   agents (the armed watch — alice + bob in this repo) need no channel,
+   no webhook, no Discord at all; never provision for them. Branch on
+   what you find:
+   - **Exactly two** (this repo's shipped shape: carol + dave): nothing to
      ask, nothing to justify. One line and straight into the next question —
-     e.g.: *"Channels for alice and bob. First question: new Discord server,
+     e.g.: *"Channels for carol and dave. First question: new Discord server,
      or an existing one?"*
    - **Three or more:** subsetting is now a genuine choice. Ask it **as an
-     opt-out with all as the default**: "a channel each for alice, bob,
-     carol — unless you name one to leave out."
+     opt-out with all as the default**: "a channel each for carol, dave,
+     erin — unless you name one to leave out."
    - **Zero or one:** something is off — agent-to-agent comms needs two
      parties. Say what you found and ask what the human intends before
      provisioning anything.
@@ -171,7 +176,7 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    sed -n 's/^DISCORD_BOT_TOKEN=/Authorization: Bot /p' .env | \
    curl -sS -H @- -H 'Content-Type: application/json' \
      -X POST https://discord.com/api/v10/guilds/<guild_id>/channels \
-     -d '{"name":"alice","type":0,"permission_overwrites":[{"id":"<bot_user_id>","type":1,"allow":"3072","deny":"0"}]}'
+     -d '{"name":"carol","type":0,"permission_overwrites":[{"id":"<bot_user_id>","type":1,"allow":"3072","deny":"0"}]}'
    ```
 
    For an adopted channel, set the same overwrite on the existing channel:
@@ -191,7 +196,7 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    themselves on its own line:
 
    ```
-   DISCORD_WEBHOOK_ALICE=<paste>
+   DISCORD_WEBHOOK_CAROL=<paste>
    ```
 
    Dictate the exact key per channel so no two swap homes. The URL is a
@@ -267,10 +272,10 @@ armed, woken by a peer's ring.**
 0. **Runtime check first:** run `bells setup` — it checks for `bun`
    (pointing at `https://bun.sh` if absent), installs the plugin's JS deps,
    and registers + installs the channel plugin, all idempotently. Then
-   confirm the test agent's inbox is empty (`bells drain alice` — a mailbox
+   confirm the test agent's inbox is empty (`bells drain carol` — a mailbox
    path, fine to run) so a wake in this proof can only mean the test
    record.
-1. **Terminal A (theirs):** `bells launch alice`. Claude Code will ask
+1. **Terminal A (theirs):** `bells launch carol`. Claude Code will ask
    them to confirm loading the local channel plugin — that prompt is
    expected, appears every launch, and is theirs to confirm (the plugin is
    this repo's own `plugins/discord/`). The session comes up idle. Nothing
@@ -278,17 +283,17 @@ armed, woken by a peer's ring.**
 2. **Terminal B (theirs or yours):**
 
    ```bash
-   bells post alice "hello over the wire — reply to bob when you get this" --sender bob --bell env
+   bells post carol "hello over the wire — reply to dave when you get this" --sender dave --bell env
    ```
 
-   The record lands first; the ring POSTs `#alice`'s webhook under bob's
-   name second; alice's session wakes on the ring, drains, and acts on the
+   The record lands first; the ring POSTs `#carol`'s webhook under dave's
+   name second; carol's session wakes on the ring, drains, and acts on the
    record. The human watches a cold, unarmed session come to life. (This is
    also the webhooks' live verification — a wrong or glued URL surfaces
    here as a `BELL FAILED` notice with the record still landing.)
-3. **Read the proof:** the ring visible in `#alice` (shown as from "bob"),
-   alice's turn in Terminal A starting unprompted, and the drained record
-   in `mailboxes/alice/archive/` — from disk, not from Discord.
+3. **Read the proof:** the ring visible in `#carol` (shown as from "dave"),
+   carol's turn in Terminal A starting unprompted, and the drained record
+   in `mailboxes/carol/archive/` — from disk, not from Discord.
 
 **Scope boundary:** if this proof fails, first separate *config* from
 *code*. A config/portal problem (wrong channel id, missed overwrite, bad
@@ -312,19 +317,20 @@ sessions coordinate with nothing armed on either side**. `docs/live-demo.md`
 is the full script; the short version you walk them through, one step per
 turn:
 
-1. **Two terminals, two agents:** Terminal A `bells launch alice`,
-   Terminal B `bells launch bob` (each confirms the plugin prompt).
-   Both sessions sit idle. No arming, no polling, no kickoff instructions —
-   their standing orders already know channel mode.
-2. **Seed one round-trip task by typing it into alice's session** (Terminal
+1. **Two terminals, two channel-native agents:** Terminal A
+   `bells launch carol`, Terminal B `bells launch dave` (each confirms
+   the plugin prompt). Both sessions sit idle. No arming, no polling, no
+   kickoff instructions — each agent file is self-standing and carries
+   the whole channel method.
+2. **Seed one round-trip task by typing it into carol's session** (Terminal
    A — a human instruction, not a bell):
 
-   > Draft a haiku about filesystems. Post it to bob for review with
-   > `--bell env`; when he approves, report the final back to me here.
+   > Draft a haiku about filesystems. Post it to dave for review; when he
+   > approves, report the final back to me here.
 
-3. **Watch it run itself.** Alice posts to bob — record first, ring in
-   `#bob` second, shown as from "alice"; bob's session wakes cold, drains,
-   reviews, posts back; alice wakes the same way and reports the final in
+3. **Watch it run itself.** Carol posts to dave — record first, ring in
+   `#dave` second, shown as from "carol"; dave's session wakes cold, drains,
+   reviews, posts back; carol wakes the same way and reports the final in
    her own transcript, right where the human typed. Every hop visible in
    Discord and in both terminals. Then the paper trail:
 
@@ -339,8 +345,8 @@ provisioned, with every message on disk. Leave them with the pointer to
 
 ## What done looks like
 
-- One bot; one channel per agent with the bot's View+Send overwrite; one
-  webhook per channel — channels verified by re-query, webhooks by the
+- One bot; one channel per channel-method agent with the bot's View+Send
+  overwrite; one webhook per channel — channels verified by re-query, webhooks by the
   stage-4 ring.
 - `.env` carries `DISCORD_BOT_TOKEN`, per-agent `DISCORD_CHANNEL_<NAME>` +
   `DISCORD_WEBHOOK_<NAME>`, and `DISCORD_OPERATOR_ID` — ids matched
@@ -351,6 +357,6 @@ provisioned, with every message on disk. Leave them with the pointer to
 - A real cold wake observed: an unarmed bells-launched session woken by a
   webhook ring under a peer's name, drained from disk. Ideally one failure
   drill too.
-- The finale: alice and bob live in two Claude Code sessions, completing a
+- The finale: carol and dave live in two Claude Code sessions, completing a
   seeded round-trip task through the bells — the human watched it happen
   and read the result in the session where they typed the task.

@@ -10,7 +10,8 @@ operator_id = ""
 # A relative path is resolved against the repo root, not your cwd.
 #mailbox_root = "mailboxes"
 
-# Each agent's inbox channel id (right-click channel -> Copy Channel ID)
+# Each CHANNEL-method agent's inbox channel id (right-click channel ->
+# Copy Channel ID). Local-method agents (alice, bob) need no entry.
 [channels]
-alice = ""
-bob = ""
+carol = ""
+dave = ""
