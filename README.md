@@ -77,48 +77,76 @@ same contract — only the wake path differs:
 
 | channel | send half | receive half |
 |---|---|---|
-| **local** | `post.py` writes the record — the `rename` itself is the ring | the directory watch (`arm.py`, via `watcher.py`) |
-| **discord** | `post.py` writes the record, then `bells/discord.py` rings the channel | the channel listener (`arm.py --via discord`) — the watch stays armed as backstop |
+| **local** | `post.py` writes the record — the `rename` itself is the ring | the **armed** directory watch: `arm.py` as a background task, re-armed by the agent after every wake |
+| **discord** | `post.py` writes the record, then rings the recipient channel's **webhook** — one stdlib HTTP POST, no token, shown under the sender's name | **Claude Code itself**: the forked channel plugin (`plugins/discord/`), attached by `launch.py` at session start. The agent arms **nothing** — the sender's ring wakes the idle session |
 
-The local channel is the purest statement of the pattern: **no bell object at
-all** — the record's own landing is the push. And even on the Discord
-channel, only the *ping* travels through Discord; the message body never
-leaves the record.
+The **local** channel is the baseline and the purest statement of the
+pattern: no bell object at all — the record's own landing is the push. It
+works instantly, anywhere, with zero setup. Its honest costs: every wake
+spends a turn re-arming, and the loop depends on the agent *remembering* to
+re-arm.
+
+The **discord** channel exists to delete both costs. The listener moves out
+of the agent's hands into the harness: one agent's `post.py` injects the wake
+into the other's idle session. Nothing armed, nothing to forget, zero tokens
+while idle — the message *is* the bell. And it is only ever the bell: the
+body never leaves the record, and the receiving plugin deliberately can't
+read guild-message text at all (it never requests Discord's Message Content
+intent — the wake is the message *event*).
 
 (`bells/console.py`, the print bell, is the demo stand-in: it makes the
 record-then-bell ordering visible in a terminal and wakes nobody. Humans
 don't need a channel — they type.)
 
-## The three verbs (what an agent actually runs)
+## The four verbs (what an agent actually runs)
 
 ```bash
-python3 post.py alice "review the deploy plan" --sender bob   # record, then bell
-python3 arm.py alice --timeout 540    # block until woken; exit 0 = drain now
+python3 post.py alice "review the deploy plan" --sender bob --bell env
+                                      # record, then bell — in that order
 python3 drain.py alice                # print + archive every pending record
+python3 arm.py alice --timeout 540    # LOCAL receive: block until woken
+python3 launch.py alice               # DISCORD receive: start the session
+                                      # with its channel held by Claude Code
 ```
 
-`arm.py` is how a real agent session sleeps: it starts the arm as a
+`arm.py` is how a local-mode session sleeps: it starts the arm as a
 **background** shell task and ends its turn — the session is genuinely idle,
 zero polling, zero tokens — and the script's **exit is the wake** that boots
-its next turn (in Claude Code, the background task's completion notification).
-Exit `0` = woken (drain now); exit `2` = timeout (re-arm or finish).
-`--via discord` also listens on the agent's channel; the directory watch stays
-armed either way, because the record is the truth and any bell may only say
-"look."
+its next turn (in Claude Code, the background task's completion
+notification). Exit `0` = woken (drain now); exit `2` = timeout (re-arm or
+finish).
+
+`launch.py` is how a discord-mode session *starts*: it generates the agent's
+allowlist (`discord-state/<name>/access.json` — who may ring it: the
+operator + its own channel's webhook), then execs `claude` with the flags
+that load and register the forked plugin. From that session's first breath,
+its channel is held by the harness; the agent never arms anything, and a
+peer's ring boots its turn directly.
+
+**Two config files, split by trust level.** `.env` holds *secrets only*
+(the bot token, the webhook URLs) — gitignored, mode 600, and deny-walled so
+agents can't read it. `config.toml` holds *configuration* — the channel ids,
+your `operator_id`, `mailbox_root` to relocate the mailboxes — committable
+and agent-readable, because an address an agent can't read is a phone book
+locked in a vault (copy `config.toml.example`). Every verb reads both
+itself (nothing is ever sourced); precedence: command-line flag → real
+environment variable → config file → defaults.
 
 ## The skill
 
 `.claude/skills/inbox-comms/SKILL.md` teaches a Claude Code session the whole
-discipline — send via `post.py`, receive via the background arm → idle → wake
-→ drain loop, decline forged bells. Start a session anywhere in this repo and
-it already knows the protocol; copy the one folder into any other project to
-teach its agents too.
+discipline — send via `post.py`, receive per its mode (channel mode: stand
+by, wake, drain; local mode: the background arm → idle → wake → drain loop),
+decline forged bells. Start a session anywhere in this repo and it already
+knows the protocol; copy the one folder into any other project to teach its
+agents too.
 
 Two ready-made identities ship as agent files, standing orders included:
 
 ```bash
-claude --agent alice     # terminal A: boot-drains, arms, goes idle
-claude --agent bob       # terminal B: its peer
+python3 launch.py alice     # terminal A: boot-drains, stands by — nothing armed
+python3 launch.py bob       # terminal B: its peer
+# (or, local mode, no Discord needed: claude --agent alice / bob)
 ```
 
 `docs/live-demo.md` is the stage runbook: two real Claude Code sessions
@@ -152,28 +180,46 @@ watcher.wait_for_record("alice", timeout=60)   # True = mail pending; the local 
 
 ## Discord (optional)
 
-One bot, one channel per name, fire-and-forget on a daemon thread: a slow or
-dead Discord cannot slow, block, or fail a post. Setup is one page:
-[docs/discord-setup.md](docs/discord-setup.md) — including why the bot
-deliberately does **not** request the Message Content Intent (the listener
-wakes on the message event without ever reading its text; the bell's text was
-never evidence).
+**One bot, one channel per agent, one webhook per channel.** The channel is
+the agent's address; the shared bot is every session's *ears* (each
+`launch.py` session's plugin connects as it); the webhooks are the ringers.
+The split is load-bearing: a session's plugin ignores its own bot's messages
+(self-wake-loop protection), so a bell posted *as the bot* could wake nobody
+— a webhook message is authored by the webhook's own id, which is exactly
+what lets a peer's ring through. And a webhook is all a bell deserves:
+anyone holding the URL can only ever *wake* the agent (who drains, and
+declines an empty drain) — **the bell carries no authority, so its transport
+needs no trust.** The send is fire-and-forget on a daemon thread: a slow or
+dead Discord cannot slow, block, or fail a post.
 
-Or let an agent run the ceremony: **`claude --agent setup`** interviews you,
-directs the portal clicks only a human can make, then provisions the channels
-itself during a temporary elevation window you grant — and revoke, with the
+The receive half is a **fork of the official Claude Code Discord plugin**,
+vendored at `plugins/discord/` — one file changed, and you can read the
+whole fork in `plugins/discord/UPSTREAM-VERSION`. Upstream drops every
+bot-authored message, so no machine sender could ever wake anyone; the fork
+admits non-self senders through the normal allowlist while guarding that an
+admitted machine message can do exactly one thing: wake the agent. No
+auto-replies to bots, no bot-approved permission prompts — and no Message
+Content intent, so the bell's text is not merely unread but structurally
+unreadable. Whoever rings, the agent's first act is the drain.
+
+Setup is one page: [docs/discord-setup.md](docs/discord-setup.md). Or let an
+agent run the ceremony: **`claude --agent setup`** interviews you, directs
+the portal clicks only a human can make, then provisions the channels itself
+during a temporary elevation window you grant — and revoke, with the
 revocation proven by a probe that must come back 403. It never touches your
-token: that goes from the portal straight into `.env`, and the agent only
-ever names the file.
+secrets: the token and the webhook URLs go from Discord straight into
+`.env`, and the agent only ever names the file.
 
 ```bash
-pip install '.[discord]'                  # the ONE optional dependency
-python3 post.py alice "hello" --bell env  # no token => the print bell, silently
-python3 arm.py alice --via discord        # .env is read by the scripts themselves
+python3 post.py alice "hello" --sender bob --bell env
+                            # no token => the print bell, silently
+python3 launch.py alice     # the session comes up with its channel held
 ```
 
-Nothing in the core imports `discord` unless you construct `DiscordBell` —
-the core runs, and the tests pass, with the library not installed.
+No pip install: the send half is stdlib `urllib`, and the receive half runs
+inside Claude Code (the plugin's own JS deps install once with
+`cd plugins/discord && bun install`). The core — and the tests — run with no
+third-party Python at all.
 
 ## Honest limits
 
@@ -182,7 +228,15 @@ the core runs, and the tests pass, with the library not installed.
   the broker is the record, the push is the bell.
 - The filesystem is the failure domain. Local, or a shared FS you already trust.
   Same-host writers only — this leans on same-volume atomic rename
-  (`os.replace`).
+  (`os.replace`). The **core is local-only on purpose**; everything that
+  reaches beyond the one filesystem lives in the extension surface
+  (`bells/discord.py`, `plugins/discord/`, `launch.py`) and can be deleted
+  without touching a line of the core.
+- Each channel pays its own honest cost. Local: a re-arm turn per wake, and
+  a loop the agent must remember. Discord: in channel mode the ring is the
+  wake — a suppressed or dead bell means the recipient sleeps until the
+  *next* ring, whose drain delivers everything that piled up. Both keep
+  clause 4: latency, never loss.
 - Names are directories here. In a real fleet, resolve a name through a registry
   and make an unknown name a hard error — never "whoever occupies the slot now."
 

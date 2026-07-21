@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import subprocess
 import sys
@@ -178,19 +177,16 @@ class Contract(unittest.TestCase):
         self.assertNotIn("discord", sys.modules,
                          "importing inbox/bells must never import discord")
 
-    @unittest.skipUnless(
-        importlib.util.find_spec("discord"), "optional extra not installed"
-    )
-    def test_the_real_discord_bell_rings_only_after_the_record_lands(self) -> None:
-        """Clause 1 against the actual DiscordBell — no message is sent.
+    def test_the_real_webhook_bell_rings_only_after_the_record_lands(self) -> None:
+        """Clause 1 against the actual WebhookBell — no message is sent.
 
         The send is intercepted, so this asserts the ordering of the real class
         (record on disk at ring time) without touching the network.
         """
-        from bells import DiscordBell
+        from bells import WebhookBell
 
         sent: list[int] = []
-        real = DiscordBell("not-a-real-token", {"alice": 1})
+        real = WebhookBell({"alice": "https://example.invalid/api/webhooks/1/x"}, sender="bob")
         real._send = lambda channel_id, text: sent.append(channel_id)  # no network
 
         seen: list[bool] = []
@@ -201,19 +197,19 @@ class Contract(unittest.TestCase):
                 real.ring(to, preview=preview, record_path=record_path)
 
         inbox.post("alice", "hi", root=self.root, bell=Spy())
-        self.assertEqual(seen, [True], "DiscordBell was rung before the record landed")
+        self.assertEqual(seen, [True], "WebhookBell was rung before the record landed")
         for _ in range(100):  # the real ring dispatches to a daemon thread
             if sent:
                 break
             time.sleep(0.01)
-        self.assertEqual(sent, [1], "DiscordBell.ring did not dispatch the send")
+        self.assertEqual(len(sent), 1, "WebhookBell.ring did not dispatch the send")
 
     # --- the send must outlive a short-lived caller (post.py is one) -------
     #
     # Regression: ring() dispatches to a DAEMON thread, so a CLI that returns
     # from main() straight after posting used to tear the interpreter down
     # mid-round-trip and the bell simply never rang — silently. No error, no
-    # ping. DiscordBell.GRACE_SECONDS is the bounded exit window that fixes it.
+    # ping. WebhookBell.GRACE_SECONDS is the bounded exit window that fixes it.
 
     def _ring_and_exit_immediately(self, grace: float) -> bool:
         """Ring in a subprocess that exits at once; did the send complete?"""
@@ -222,8 +218,8 @@ class Contract(unittest.TestCase):
             f"import sys, time\n"
             f"sys.path.insert(0, {str(REPO)!r})\n"
             f"from pathlib import Path\n"
-            f"from bells import DiscordBell\n"
-            f"b = DiscordBell('token', {{'alice': 1}})\n"
+            f"from bells import WebhookBell\n"
+            f"b = WebhookBell({{'alice': 'https://example.invalid/api/webhooks/1/x'}})\n"
             f"b.GRACE_SECONDS = {grace}\n"
             f"def slow_send(channel_id, text):\n"
             f"    time.sleep(0.4)  # an HTTP round-trip that outlives main()\n"
@@ -236,9 +232,6 @@ class Contract(unittest.TestCase):
                        capture_output=True)
         return marker.exists()
 
-    @unittest.skipUnless(
-        importlib.util.find_spec("discord"), "optional extra not installed"
-    )
     def test_the_bell_survives_a_caller_that_exits_immediately(self) -> None:
         self.assertTrue(
             self._ring_and_exit_immediately(grace=5.0),
@@ -246,9 +239,6 @@ class Contract(unittest.TestCase):
             "would ring nothing, silently",
         )
 
-    @unittest.skipUnless(
-        importlib.util.find_spec("discord"), "optional extra not installed"
-    )
     def test_the_short_lived_check_has_teeth(self) -> None:
         """With no grace window, the send IS lost — so the test above is
         evidence rather than vacuum. This is the original bug, on purpose."""
@@ -258,9 +248,6 @@ class Contract(unittest.TestCase):
         )
 
     # --- CLAUSE 4 again: the grace window must be BOUNDED ------------------
-    @unittest.skipUnless(
-        importlib.util.find_spec("discord"), "optional extra not installed"
-    )
     def test_a_hanging_bell_cannot_wedge_the_process(self) -> None:
         """A Discord that never answers costs GRACE_SECONDS, then is abandoned.
         Latency, never loss — and never a hang."""
@@ -268,8 +255,8 @@ class Contract(unittest.TestCase):
             f"import sys, time\n"
             f"sys.path.insert(0, {str(REPO)!r})\n"
             f"from pathlib import Path\n"
-            f"from bells import DiscordBell\n"
-            f"b = DiscordBell('token', {{'alice': 1}})\n"
+            f"from bells import WebhookBell\n"
+            f"b = WebhookBell({{'alice': 'https://example.invalid/api/webhooks/1/x'}})\n"
             f"b.GRACE_SECONDS = 0.5\n"
             f"b._send = lambda c, t: time.sleep(3600)  # never answers\n"
             f"b.ring('alice', preview='p', record_path=Path('/nope'))\n"

@@ -1,6 +1,6 @@
 """One bell method per file; this package re-exports them all.
 
-    from bells import Bell, NullBell, PrintBell, DiscordBell, bell_from_env
+    from bells import Bell, NullBell, PrintBell, WebhookBell, bell_from_env
 """
 
 from __future__ import annotations
@@ -10,10 +10,10 @@ from pathlib import Path
 
 from bells.base import Bell, NullBell
 from bells.console import PrintBell
-from bells.discord import DiscordBell
+from bells.discord import WebhookBell
 
 __all__ = [
-    "Bell", "NullBell", "PrintBell", "DiscordBell",
+    "Bell", "NullBell", "PrintBell", "WebhookBell",
     "bell_from_env", "load_env_file",
 ]
 
@@ -40,11 +40,18 @@ def load_env_file(path: str | os.PathLike = ".env") -> None:
             os.environ[key] = value.strip().strip("'\"")
 
 
-def bell_from_env(env_file: str | os.PathLike | None = ".env") -> Bell:
-    """Pick a bell from the environment. NO token => PrintBell. Always works.
+def bell_from_env(env_file: str | os.PathLike | None = ".env",
+                  sender: str | None = None) -> Bell:
+    """Pick a bell from the environment. NO webhooks => PrintBell. Always works.
 
-    ``DISCORD_BOT_TOKEN``      the one bot's token (optional)
-    ``DISCORD_CHANNEL_<NAME>`` that name's channel id, e.g. DISCORD_CHANNEL_ALICE
+    ``DISCORD_WEBHOOK_<NAME>``  each name's channel webhook URL, e.g.
+                                DISCORD_WEBHOOK_ALICE — created once in the
+                                Discord UI (see docs/discord-setup.md)
+
+    The ring POSTs the *recipient's* webhook under the sender's display name.
+    No token: the shared bot is only the receive half's ears; the bell rides
+    a webhook precisely so it is NOT authored by that bot (whose own messages
+    every session's plugin ignores — self-wake-loop protection).
 
     Reads ``env_file`` first (via :func:`load_env_file`) so the variables need
     not be pre-sourced; pass ``env_file=None`` to consult the process
@@ -52,17 +59,11 @@ def bell_from_env(env_file: str | os.PathLike | None = ".env") -> Bell:
     """
     if env_file is not None:
         load_env_file(env_file)
-    token = os.environ.get("DISCORD_BOT_TOKEN")
-    if not token:
-        return PrintBell()
-    channels = {
-        k[len("DISCORD_CHANNEL_") :].lower(): int(v)
+    webhooks = {
+        k[len("DISCORD_WEBHOOK_") :].lower(): v.strip()
         for k, v in os.environ.items()
-        if k.startswith("DISCORD_CHANNEL_") and v.strip().isdigit()
+        if k.startswith("DISCORD_WEBHOOK_") and v.strip().startswith("https://")
     }
-    try:
-        return DiscordBell(token, channels)
-    except ImportError:
-        print("  notice: DISCORD_BOT_TOKEN set but discord.py not installed "
-              "— falling back to the print bell (records are unaffected)")
+    if not webhooks:
         return PrintBell()
+    return WebhookBell(webhooks, sender=sender)

@@ -18,13 +18,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import config  # noqa: E402
 import inbox  # noqa: E402
+from bells import load_env_file  # noqa: E402
 
 
 def main() -> int:
+    load_env_file(Path(__file__).resolve().parent / ".env")  # secrets — deny-walled
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("name")
-    ap.add_argument("--root", default=os.environ.get("MAILBOX_ROOT", "mailboxes"))
+    ap.add_argument("--root", default=config.mailbox_root())
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 

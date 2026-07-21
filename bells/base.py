@@ -8,7 +8,7 @@ One bell = one file in this package:
 
     bells/base.py      Bell (the interface) and NullBell (no ping at all)
     bells/console.py   PrintBell — the demo stand-in; zero setup, the default
-    bells/discord.py   DiscordBell — the Discord channel's send half, optional
+    bells/discord.py   WebhookBell — the Discord channel's send half (stdlib, no token)
 
 The local channel has no bell class at all, and that is the point: its send
 half is the record write itself (``inbox.post``), and its receive half is the

@@ -18,8 +18,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import config  # noqa: E402
 import inbox  # noqa: E402
-from bells import Bell, PrintBell, bell_from_env  # noqa: E402
+from bells import Bell, PrintBell, bell_from_env, load_env_file  # noqa: E402
 
 
 class DeadBell(Bell):
@@ -30,12 +31,13 @@ class DeadBell(Bell):
 
 
 def main() -> int:
+    load_env_file(Path(__file__).resolve().parent / ".env")  # secrets — deny-walled
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("to")
     ap.add_argument("body")
     ap.add_argument("--sender", default="operator")
     ap.add_argument("--type", default="note")
-    ap.add_argument("--root", default=os.environ.get("MAILBOX_ROOT", "mailboxes"))
+    ap.add_argument("--root", default=config.mailbox_root())
     ap.add_argument("--bell", choices=["print", "env", "none", "dead"],
                     default="print",
                     help="print = console ping (default); env = Discord when a "
@@ -43,7 +45,9 @@ def main() -> int:
                          "that raises, to watch clause 4 hold")
     args = ap.parse_args()
 
-    bell = {"print": PrintBell, "env": bell_from_env, "none": lambda: None,
+    bell = {"print": PrintBell,
+            "env": lambda: bell_from_env(sender=args.sender),
+            "none": lambda: None,
             "dead": DeadBell}[args.bell]()
     inbox.post(args.to, args.body, sender=args.sender, type=args.type,
                root=Path(args.root), bell=bell, verbose=True)

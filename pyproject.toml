@@ -4,17 +4,13 @@ version = "0.2.0"
 description = "Durable agent-to-agent comms: one file is the record; every transport is only a bell."
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
-dependencies = []  # the core is stdlib-only, on purpose
-
-[project.optional-dependencies]
-# The ONE optional dependency. Everything runs without it (print bell).
-discord = ["discord.py>=2.3"]
+requires-python = ">=3.11"  # tomllib (config.toml) is stdlib from 3.11
+dependencies = []  # stdlib-only — the core AND both channels, on purpose
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["inbox", "watcher"]
+py-modules = ["inbox", "watcher", "config"]
 packages = ["bells"]

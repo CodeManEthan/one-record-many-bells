@@ -1,0 +1,18 @@
+upstream: 0.0.4
+sha256: f4d55696576c5eececf70474c3658dcb23e0a5f53103dd9101174c20cb1e13b9
+
+Forked from the official Claude Code Discord channel plugin
+(discord@claude-plugins-official 0.0.4). One file changed: server.ts.
+
+The whole fork, functionally:
+  1. Inbound admission: upstream drops EVERY bot-authored message
+     (`if (msg.author.bot) return`) — so an agent's bell (sent by its bot)
+     could never wake anyone. The fork drops only the plugin's OWN messages
+     (self-wake-loop protection); other bots flow through the normal
+     access.json allowFrom gate. Unknown bots stay dropped exactly as stock.
+  2. Four guards so an admitted bot message can do exactly one thing — wake
+     the agent: no auto pairing reply toward bots, no typing indicator, no
+     ack-reaction, and a bot-authored `yes <id>` is never honored as a
+     permission approval (control-plane replies are human-only).
+
+Verify against upstream any time: diff <upstream 0.0.4>/server.ts server.ts

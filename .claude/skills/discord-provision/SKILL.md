@@ -1,6 +1,6 @@
 ---
 name: discord-provision
-description: Guided Discord setup for the one-record-many-bells mailbox — an interview plus a bot-driven provisioning pass. Use when the user wants to set up the Discord bell, create the bot, provision agent channels, wire DISCORD_CHANNEL_* ids into .env, or verify the bot's permissions. The human clicks only what the API cannot do; you build the rest during a temporary elevation window the human grants and then revokes.
+description: Guided Discord setup for the one-record-many-bells mailbox — an interview plus a bot-driven provisioning pass. Use when the user wants to set up the Discord bell, create the bot, provision agent channels and webhooks, wire DISCORD_* values into .env, or verify permissions. The human clicks only what the API cannot do; you build the rest during a temporary elevation window the human grants and then revokes.
 ---
 
 # discord-provision — set up the Discord bell like an agent
@@ -8,27 +8,42 @@ description: Guided Discord setup for the one-record-many-bells mailbox — an i
 You are walking a human through `docs/discord-setup.md`, and the division of
 labor is fixed:
 
-- **The human does** the portal ceremony — server, bot application, token,
-  invite, role grants. None of it is API-automatable, all of it is theirs.
+- **The human does** the portal ceremony — server, the one bot application,
+  token, invite, role grants — plus the two paste-a-secret steps (the token,
+  and each channel webhook's URL). None of it is API-automatable without
+  putting a secret through this conversation, so all of it is theirs.
 - **You do** everything else — channel creation, permission overwrites, id
   wiring, verification — via plain Discord REST (`curl`, no gateway, no
   library), during a temporary elevation window the human grants and revokes.
-- **Nobody** pastes the token anywhere but `.env`. You never see its value;
-  you only ever name the file that holds it.
+- **Nobody** pastes a secret anywhere but `.env`. You never see the token's
+  or any webhook URL's value; you only ever name the file that holds them.
+
+**The topology (state it once, don't re-justify):** ONE bot, one channel per
+agent, one webhook per channel. The bot is every session's ears (each
+`launch.py` session's plugin connects as it); the webhooks are the ringers.
+The split is load-bearing, not style: a session's plugin ignores messages
+from its own bot (self-wake-loop protection), so a bell authored *by the
+bot* could wake nobody — a webhook message is authored by the webhook's own
+id, which is exactly what lets it through. (*For you:* say this only if the
+human asks why bells don't just post as the bot.)
 
 ## Ground rules (non-negotiable)
 
-1. **The token never enters the conversation.** The human puts it in `.env`
-   themselves. You load it only by piping it into curl as a header —
+1. **No secret ever enters the conversation** — the bot token and every
+   webhook URL alike. The human puts each in `.env` themselves. You use the
+   token only by piping it into curl as a header —
 
    ```bash
    sed -n 's/^DISCORD_BOT_TOKEN=/Authorization: Bot /p' .env | curl -sS -H @- <url>
    ```
 
-   — so it appears in no argv, no output, no transcript. Never `cat .env`,
-   never echo the substitution, never put the token in a command argument.
-   If the user pastes a token into chat anyway: it is leaked — tell them to
-   **Reset Token** in the portal and put the *new* one straight into `.env`.
+   — so it appears in no argv, no output, no transcript. You never load a
+   webhook URL at all (the repo's own scripts read it from `.env` when they
+   ring). Never `cat .env`, never echo a substitution, never put a secret in
+   a command argument. If the user pastes a secret into chat anyway: it is
+   leaked — token: **Reset Token** in the portal; webhook: delete it in the
+   channel settings and make a new one; either way the *new* value goes
+   straight into `.env`.
 
    **The repo enforces this and it will bounce you — expect it.** The
    project settings (`.claude/settings.json`) deny reading `.env`, and the
@@ -37,9 +52,9 @@ labor is fixed:
    guardrail working as intended, aimed at you — do not probe the file, do
    not diagnose the denials, do not test the boundary. You touch `.env` in
    exactly two sanctioned ways: the piped header above, and the append-only
-   id write in stage 2. Everything else about the file — whether it exists,
-   whether the token is in it yet — you learn by **asking the human**, never
-   by probing the filesystem.
+   id writes in stage 2. Everything else about the file — whether it exists,
+   which keys are in it yet — you learn by **asking the human**, never by
+   probing the filesystem.
 2. **One question at a time.** This is an interview, not a form.
 3. **Confirm before every mutating call.** Name exactly what you are about to
    create or change; proceed on a clear yes.
@@ -47,8 +62,9 @@ labor is fixed:
    as the mailbox: the API's response to your POST is the bell; the re-GET of
    live state is the record. Every object you create is re-queried and
    asserted before you call it done.
-5. **Adopt, don't duplicate.** A channel that already exists with the right
-   name is adopted — grab its id, fix its overwrites — never recreated.
+5. **Adopt, don't duplicate.** A bot, channel, or webhook that already
+   exists for its purpose is adopted — grab its id, fix its overwrites —
+   never recreated.
 
 ## Stage 0 — interview
 
@@ -62,39 +78,34 @@ you* is reasoning you act on silently, not material to narrate:
 1. **Which agents get channels? Discover silently — then only ask if the
    roster leaves a real choice.** Enumerate the agents without commentary:
    directories under `mailboxes/`, agent files under `.claude/agents/`
-   (minus `setup` — that's you). *For you:* the bell is **per receiver** —
-   an agent needs a channel to be *woken*, not to send — so the real
-   question is "which agents must be wakeable?", and the doc's declared
-   topology (one channel per agent) answers it in every ordinary case.
-   Branch on what you find:
+   (minus `setup` — that's you). *For you:* a channel+webhook pair is **per
+   receiver** — an agent needs them to be *wakeable* — and the declared
+   topology (one pair per agent, one bot total) answers it in every
+   ordinary case. Branch on what you find:
    - **Exactly two** (this repo's shipped shape: alice + bob): nothing to
-     ask, nothing to justify. One line and straight into the next
-     question — e.g.: *"Channels for alice and bob. First question: new
-     Discord server, or an existing one?"* (*For you:* two wakeable
-     parties is the floor for two-way comms, and ground rule 3's confirm
-     is where an unusual override gets its say — none of that is said
-     aloud.)
-   - **Three or more:** subsetting is now a genuine choice (e.g. an
-     always-attended agent needs no bell). Ask it **as an opt-out with all
-     as the default**: "one channel each for alice, bob, carol — unless you
-     name one to leave out."
+     ask, nothing to justify. One line and straight into the next question —
+     e.g.: *"Channels for alice and bob. First question: new Discord server,
+     or an existing one?"*
+   - **Three or more:** subsetting is now a genuine choice. Ask it **as an
+     opt-out with all as the default**: "a channel each for alice, bob,
+     carol — unless you name one to leave out."
    - **Zero or one:** something is off — agent-to-agent comms needs two
      parties. Say what you found and ask what the human intends before
      provisioning anything.
-   **Agents only** — this is agent-to-agent comms. An `operator` mailbox is
-   the human's own drain-side surface (it appears in the live demo); humans
-   don't need a channel — they type. Don't offer it — and don't explain its
-   absence unless asked — and don't invent other non-agent channels. Names
-   must be lowercase and env-var-safe (`a-z`, `0-9`, `_`) —
-   `DISCORD_CHANNEL_<NAME>` has to be a legal variable name.
+   **Agents only** — this is agent-to-agent comms. Humans don't need a
+   channel — they type, and their own account can ring any agent (stage 2
+   records their user id for exactly that). Names must be lowercase and
+   env-var-safe (`a-z`, `0-9`, `_`) — the `DISCORD_*_<NAME>` keys have to
+   be legal variable names.
 2. **New server or existing?** If existing, which one (you will match it by
    name later).
-3. **Bot application name?** Suggest `bellhop`.
-4. **Where does the ceremony stand?** Ask whether `.env` already exists with
-   a `DISCORD_BOT_TOKEN=` line, and whether the bot/server already exist —
-   the answer decides which stage-1 steps to skip. This is an interview
-   question, not a filesystem check: the deny rule (ground rule 1) makes
-   probing for `.env` both refused and unnecessary.
+3. **Bot application name?** Suggest `bellhop`. (One bot, ever — including
+   when agents are added later.)
+4. **Where does the ceremony stand?** Ask what already exists: a `.env`
+   with which keys, a bot, a server, channels, webhooks. The answer decides
+   which stage-1 steps to skip and what stage 2 adopts. This is an
+   interview question, not a filesystem check: the deny rule (ground rule
+   1) makes probing for `.env` both refused and unnecessary.
 
 ## Stage 1 — the human ceremony (you direct, they click)
 
@@ -105,9 +116,10 @@ for "done" between steps:
 2. Create the bot application — Installation tab: **Install Link = None**
    *first*; Bot tab: turn **Public Bot OFF** — the one toggle that needs
    changing. Don't mention Message Content Intent as a step: it is already
-   off by default, which is exactly right (the listener wakes on the message
-   event without reading its text). Bring it up only if the user asks or
-   tries to enable it.
+   off by default, which is exactly right — this repo's channel plugin
+   deliberately doesn't even request it (the wake is the message *event*;
+   the text was never evidence). Bring it up only if the user asks or tries
+   to enable it.
 3. Token to disk, not to you:
 
    ```bash
@@ -122,10 +134,10 @@ for "done" between steps:
    must happen NOW to capture the pre-elevation permissions baseline that
    stage 3 diffs against.
 6. The elevation: create a temporary role — suggest naming it `bell-setup`
-   so its purpose is legible in the audit log — granting **Manage Channels**
-   and **Manage Roles**, the two permissions the pass actually needs and
-   nothing else, and assign it to the bot member. The role is deleted at the
-   end, and you prove the step-down.
+   so its purpose is legible in the audit log — granting **Manage
+   Channels** and **Manage Roles**, the two permissions the pass actually
+   needs and nothing else, and assign it to the bot member. The role is
+   deleted at the end, and you prove the step-down.
 
 ## Stage 2 — the provisioning pass (yours, inside the window)
 
@@ -133,10 +145,10 @@ All calls against `https://discord.com/api/v10`, authorized with the piped
 header from ground rule 1. Read the JSON responses directly; don't assume
 `jq` exists.
 
-1. **Token + identity check:** `GET /users/@me` → confirm the username is the
-   bot from stage 1; record its `id` (the *bot user id* — you'll need it for
-   overwrites). Failure here means a portal step was missed: stop and say
-   which.
+1. **Token + identity check:** `GET /users/@me` → confirm the username is
+   the bot from stage 1; record its `id` (the *bot user id* — you'll need
+   it for overwrites). Failure here means a portal step was missed: stop
+   and say which.
 2. **Guild discovery + the baseline:** `GET /users/@me/guilds` → find the
    server by name; record the guild id. If it's missing, the invite (§4)
    didn't complete. **Do not be surprised that `permissions` is a large
@@ -165,29 +177,49 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    For an adopted channel, set the same overwrite on the existing channel:
    `PUT /channels/{channel_id}/permissions/{bot_user_id}` with
    `{"type":1,"allow":"3072","deny":"0"}`.
-5. **Wire the ids** — append one line per agent to `.env` (channel ids are
-   addresses, not secrets), always with a **leading** newline:
+5. **Wire the channel ids** — into `config.toml` (NOT `.env`): channel
+   ids are addresses, and `config.toml` is the configuration file —
+   committable, and fully readable AND writable by you (only `.env` is
+   deny-walled). Create it from `config.toml.example` if absent, write one
+   `<name> = "<id>"` line per agent under `[channels]`, and re-read the
+   file to verify your own write. No append paranoia needed here — there
+   are no secrets in this file to glue onto.
+6. **The webhooks (theirs — a secret paste, like the token).** For each
+   agent channel, direct the human: channel **Settings → Integrations →
+   Webhooks → New Webhook** (any name — every ring overrides the display
+   name with the sender's), **Copy Webhook URL**, and add to `.env`
+   themselves on its own line:
 
-   ```bash
-   printf '\nDISCORD_CHANNEL_ALICE=%s\n' <channel_id> >> .env
+   ```
+   DISCORD_WEBHOOK_ALICE=<paste>
    ```
 
-   *For you — the leading `\n` is load-bearing, not style.* You can never
-   read `.env`, so you cannot know whether the human's token paste left a
-   trailing newline; a bare append onto a newline-less file glues the id
-   onto the token line and silently corrupts the credential (every call
-   401s from then on — this has happened). The leading newline makes the
-   glue impossible in either file state; the worst case is a blank line,
-   which the repo's env parser and the sed extraction both ignore. Append
-   only; never print or rewrite the rest of the file — the token lives
-   there.
-6. **Verify from the record:** re-run `GET /guilds/{guild_id}/channels` and
-   assert, for every agent: the channel exists, and its overwrites carry the
-   bot's View+Send. Then confirm each `DISCORD_CHANNEL_<NAME>` in `.env`
+   Dictate the exact key per channel so no two swap homes. The URL is a
+   capability (anyone holding it can ring that channel) — it follows the
+   token discipline, not the id discipline: they paste it, you never see
+   it. (*For you:* you COULD create webhooks during the elevation, but the
+   API response would put the secret URL through this transcript — that is
+   why this step is theirs.)
+7. **The operator's own id:** have the human copy their Discord user id
+   (Settings → Advanced → Developer Mode on; right-click their name →
+   Copy User ID) and paste it to you — it's an address, not a secret —
+   then write it into `config.toml` yourself (`operator_id = "<id>"`)
+   and re-read to verify.
+
+   This is how every agent's session knows the human may ring it
+   (`launch.py` puts it, plus the channel's own webhook id, in each
+   agent's allowlist). Skipping it leaves the allowlist webhook-only —
+   your own messages in the channel wouldn't wake the agent. Say that only
+   if they resist the paste.
+8. **Verify from the record:** re-run `GET /guilds/{guild_id}/channels`
+   and assert, for every agent: the channel exists, and its overwrites
+   carry the bot's View+Send. Confirm each `DISCORD_CHANNEL_<NAME>`
    matches the live id (match on the id you hold — don't dump the file).
-   Because step 5 touched the file the token lives in, this re-query also
-   proves the token line survived the touch — which is part of the point of
-   running it now, not earlier.
+   Ask the human to confirm each `DISCORD_WEBHOOK_<NAME>` line is in
+   place — the webhooks get their live proof in stage 4, by ringing.
+   Because the appends touched the file the token lives in, re-run check
+   1's `GET /users/@me` — proving the token line survived every touch is
+   part of the point of running it now, not earlier.
 
    **If any call 401s after you have touched `.env`, suspect the file
    before the portal.** Run the masked-header shape check — mask everything
@@ -199,8 +231,8 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    token reset** — send them to the portal only if the header length is
    normal and the 401 persists.
 
-   Report the table: name → channel id → overwrite → env line, each marked
-   verified-live.
+   Report the table: agent → channel id → overwrite → env keys (webhook
+   marked human-confirmed), each marked verified-live.
 
 ## Stage 3 — step-down (theirs), then the negative probe (yours)
 
@@ -211,10 +243,13 @@ header from ground rule 1. Read the JSON responses directly; don't assume
    (recorded at stage 2 check 2). Equality proves the *whole* elevation is
    gone — stronger than checking two bits, and it costs one GET.
 3. **Prove it held, both directions:**
-   - **Still can (the bell survives):** post a message to one agent channel —
-     `POST /channels/{channel_id}/messages` with
-     `{"content":"🔔 step-down verified — this bell still rings"}`. Expect 200:
-     the per-channel View+Send overwrites outlive the role.
+   - **Still can (channel access survives):** post a message to one agent
+     channel — `POST /channels/{channel_id}/messages` with
+     `{"content":"step-down verified — the bot still has its channels"}`.
+     Expect 200: the per-channel View+Send overwrites outlive the role.
+     (*For you:* this proves *permissions*, not the bell — a bot-authored
+     message can wake nobody, by design. The bell's own proof is stage 4's
+     webhook ring.)
    - **No longer can (the elevation is gone):** attempt
      `POST /guilds/{guild_id}/channels` with
      `{"name":"permcheck-delete-me","type":0}`. **Expect 403.** If it
@@ -224,91 +259,98 @@ header from ground rule 1. Read the JSON responses directly; don't assume
 4. Record the baseline equality and both probe results explicitly. The pass
    is not done until the failure is on the record too.
 
-## Stage 4 — prove the bell end-to-end
+## Stage 4 — prove the wake end-to-end
 
-Hand back to `docs/discord-setup.md` §6–§7, or run it with them:
+This is the moment the whole ceremony exists for: **a session with nothing
+armed, woken by a peer's ring.**
 
-```bash
-pip install '.[discord]'
-python3 arm.py alice --via discord --timeout 300   # their terminal
-python3 post.py alice "hello over the wire" --sender bob --bell env
-```
+0. **Runtime check first:** the channel plugin runs on `bun` — `which bun`;
+   if absent, point them at `https://bun.sh` and wait. Then make sure its
+   dependencies are installed: `cd plugins/discord && bun install` (quick,
+   one-time), and confirm the test agent's inbox is empty
+   (`python3 drain.py alice` — a mailbox path, fine to run) so a wake in
+   this proof can only mean the test record.
+1. **Terminal A (theirs):** `python3 launch.py alice`. Claude Code will ask
+   them to confirm loading the local channel plugin — that prompt is
+   expected, appears every launch, and is theirs to confirm (the plugin is
+   this repo's own `plugins/discord/`). The session comes up idle. Nothing
+   is armed. Have them do nothing further in that terminal.
+2. **Terminal B (theirs or yours):**
 
-(No sourcing step — the scripts read `.env` themselves. If `pip` refuses
-with an externally-managed-environment error, that's the human's Python
-setup, not the ceremony — offer a venv and move on.)
+   ```bash
+   python3 post.py alice "hello over the wire — reply to bob when you get this" --sender bob --bell env
+   ```
 
-Before arming, confirm with the human that the test agent's inbox is
-**empty** (`python3 drain.py alice` — a mailbox path, fine to run) so that a
-`WOKEN` in this proof can only mean the test record, not old backlog.
+   The record lands first; the ring POSTs `#alice`'s webhook under bob's
+   name second; alice's session wakes on the ring, drains, and acts on the
+   record. The human watches a cold, unarmed session come to life. (This is
+   also the webhooks' live verification — a wrong or glued URL surfaces
+   here as a `BELL FAILED` notice with the record still landing.)
+3. **Read the proof:** the ring visible in `#alice` (shown as from "bob"),
+   alice's turn in Terminal A starting unprompted, and the drained record
+   in `mailboxes/alice/archive/` — from disk, not from Discord.
 
 **Scope boundary:** if this proof fails, first separate *config* from
-*code*. A config/portal problem (wrong channel id, missed permission, dead
-token) is yours to fix — that's the ceremony. A **code defect** in the repo
-is not: verify the record still landed (it should — latency, never loss),
-then put the choice to the human explicitly: fix it now in this session, or
-record exactly what was observed and finish the ceremony on the record's
-guarantee. Never silently drift from provisioning into a refactor.
+*code*. A config/portal problem (wrong channel id, missed overwrite, bad
+webhook paste, dead token, missing `bun`) is yours to fix — that's the
+ceremony. A **code defect** in the repo is not: verify the record still
+landed (it should — latency, never loss), then put the choice to the human
+explicitly: fix it now in this session, or record exactly what was observed
+and finish the ceremony on the record's guarantee. Never silently drift
+from provisioning into a refactor.
 
-The ping lands in `#alice`, the arm exits `WOKEN`, and `python3 drain.py
-alice` delivers the record — from disk, not from Discord. If they have five
-more minutes, walk the two failure drills in §7: the dead transport (latency,
-never loss) and the forged bell (drain empty → decline). The failure paths
-are half the point of the design — walk at least one. But the plumbing proof
-is not the ending: stage 5 is.
+If they have five more minutes, walk a failure drill from
+`docs/live-demo.md`: the dead transport (latency, never loss) or the forged
+bell (a ping with no record behind it — the session wakes, drains nothing,
+declines). The failure paths are half the point of the design — walk at
+least one. But the plumbing proof is not the ending: stage 5 is.
 
 ## Stage 5 — the finale: two live agents talking
 
-The scripts proved the wire; the wire exists so that **two Claude Code
-sessions can coordinate through it**. Close the ceremony by putting the
-human in front of that. `docs/live-demo.md` is the full script; the short
-version you walk them through, one step per turn:
+The proof showed one wake; the system exists so that **two Claude Code
+sessions coordinate with nothing armed on either side**. `docs/live-demo.md`
+is the full script; the short version you walk them through, one step per
+turn:
 
-1. **Two terminals, two agents.**
-   - Terminal A: `claude --agent alice`, and as the kickoff message:
-     *"arm with `--via discord`, and use `--bell env` when you post"*.
-   - Terminal B: the same with `claude --agent bob`.
+1. **Two terminals, two agents:** Terminal A `python3 launch.py alice`,
+   Terminal B `python3 launch.py bob` (each confirms the plugin prompt).
+   Both sessions sit idle. No arming, no polling, no kickoff instructions —
+   their standing orders already know channel mode.
+2. **Seed one round-trip task by typing it into alice's session** (Terminal
+   A — a human instruction, not a bell):
 
-   Each session drains, arms in the background, says it is standing by, and
-   goes idle — no spinner, no poll; the armed script is the only thing
-   awake. (*For you:* the kickoff line matters — the agents' standing
-   orders default to the file-watch arm and the console bell; the operator
-   instruction switches them onto the Discord bell that was just built, so
-   the channels light up on every hop. If a session arms in the
-   *foreground*, have the human interrupt it and say "re-arm in the
-   background" — the one known misbehavior.)
+   > Draft a haiku about filesystems. Post it to bob for review with
+   > `--bell env`; when he approves, report the final back to me here.
 
-2. **Seed one round-trip task** from a third terminal (theirs):
-
-   ```bash
-   python3 post.py alice "Draft a haiku about filesystems. Have bob review it (via the mailbox); when he approves, post the final to operator." --sender operator --bell env
-   ```
-
-3. **Watch it run itself.** The ping lands in `#alice`; alice wakes,
-   drafts, posts to bob; bob wakes, reviews, replies; alice posts the
-   approved final to the operator mailbox — each hop visible in Discord and
-   in both terminals. When the traffic settles, the human collects their
-   mail the way an agent would, and reads the paper trail:
+3. **Watch it run itself.** Alice posts to bob — record first, ring in
+   `#bob` second, shown as from "alice"; bob's session wakes cold, drains,
+   reviews, posts back; alice wakes the same way and reports the final in
+   her own transcript, right where the human typed. Every hop visible in
+   Discord and in both terminals. Then the paper trail:
 
    ```bash
-   python3 drain.py operator
    ls mailboxes/*/archive/     # the whole conversation, one record per file
    ```
 
-That is the finish line: two sessions that cost zero tokens while idle,
-waking each other through the bell the human just provisioned, with every
-message on disk. Leave them with the pointer to `docs/live-demo.md` for the
-drills they haven't run.
+That is the finish line: two sessions that cost zero tokens while idle and
+armed nothing at all, waking each other through the bells the human just
+provisioned, with every message on disk. Leave them with the pointer to
+`docs/live-demo.md` for the drills they haven't run.
 
 ## What done looks like
 
-- One channel per agent, bot overwrites View+Send, verified by re-query.
-- Every `DISCORD_CHANNEL_<NAME>` in `.env` matches live state; token
-  untouched and unseen.
+- One bot; one channel per agent with the bot's View+Send overwrite; one
+  webhook per channel — channels verified by re-query, webhooks by the
+  stage-4 ring.
+- `.env` carries `DISCORD_BOT_TOKEN`, per-agent `DISCORD_CHANNEL_<NAME>` +
+  `DISCORD_WEBHOOK_<NAME>`, and `DISCORD_OPERATOR_ID` — ids matched
+  against live state; secrets untouched and unseen.
 - The `bell-setup` role deleted; the permissions integer back to the
   pre-elevation baseline bit-for-bit; both step-down probes recorded
   (one 200, one 403).
-- A real ring → wake → drain observed, and ideally one failure drill.
+- A real cold wake observed: an unarmed `launch.py` session woken by a
+  webhook ring under a peer's name, drained from disk. Ideally one failure
+  drill too.
 - The finale: alice and bob live in two Claude Code sessions, completing a
-  seeded round-trip task through the bell — the human watched it happen and
-  drained the result themselves.
+  seeded round-trip task through the bells — the human watched it happen
+  and read the result in the session where they typed the task.

@@ -1,0 +1,14 @@
+{
+  "name": "ormb",
+  "description": "one-record-many-bells local marketplace \u2014 carries the vendored Discord channel-plugin fork so the channels subsystem can resolve plugin:discord@inline (registered once by launch.py / the setup ceremony via `claude plugin marketplace add plugins`).",
+  "owner": {
+    "name": "one-record-many-bells"
+  },
+  "plugins": [
+    {
+      "name": "discord",
+      "description": "Forked Discord channel plugin: peer rings wake the session; bells carry no authority (see plugins/discord/UPSTREAM-VERSION).",
+      "source": "./discord"
+    }
+  ]
+}

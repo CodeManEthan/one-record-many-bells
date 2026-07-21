@@ -13,3 +13,6 @@ dist/
 
 # session-local Claude Code settings (the skill in .claude/skills/ IS tracked)
 .claude/settings.local.json
+
+# discord channel runtime state (per-agent access.json etc.)
+discord-state/
