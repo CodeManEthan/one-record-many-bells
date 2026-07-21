@@ -201,14 +201,13 @@ drain nothing and decline.
 ## The API
 
 ```python
-import inbox
-from bells import PrintBell
+from bells import inbox, watcher
+from bells.transports.console import PrintBell
 
 inbox.post("alice", "the talk is at 5", sender="bob", bell=PrintBell())  # record, then bell
 for msg in inbox.drain("alice"):        # drain first...
     handle(msg.body)                    # ...then act, on msg — never on the bell
 
-import watcher
 watcher.wait_for_record("alice", timeout=60)   # True = mail pending; the local wake
 ```
 
