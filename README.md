@@ -67,6 +67,36 @@ terminals (`claude --agent alice` / `bob`), type `/standby` in each (the
 local method's kickoff), then a task into one, and watch them sleep, wake,
 drain, and decline through the mailbox.
 
+## Pick your method
+
+**Inbox-comms (local) — zero setup, works right now:**
+
+1. `pip install one-record-many-bells`   (or `uv tool install`)
+2. `cd your-project && bells init`   ← writes alice + bob, both skills, config.toml
+3. Two terminals: `claude --agent alice` · `claude --agent bob`
+4. Type `/standby` in each — then hand either one a task.
+
+Existing agent of your own? Two ways, same protocol: add "load
+`inbox-comms` and obey it at all times" to its file — or, if you don't
+use skills, paste the context in directly: it's the whole of
+`.claude/skills/inbox-comms/SKILL.md` (the shipped agent files are the
+same text with the name substituted).
+
+**Channel-comms (Discord) — nothing armed, ever:**
+
+1. `pip install one-record-many-bells`
+2. `cd your-project && bells init --channel-agents carol dave`
+3. `bells setup`   ← once per machine: installs the channel plugin
+4. Discord provisioning, once per project: `docs/discord-setup.md` —
+   or let `claude --agent setup` run the ceremony with you.
+5. `bells launch carol` · `bells launch dave` — type NOTHING; the first
+   ring starts their first turn.
+
+Existing agent? Same two ways with `channel-comms` — then start it
+under `bells wrap <name> -- <your launch command>`. Each additional
+agent costs one channel, one webhook, and two config lines — the bot
+never scales.
+
 ## The two channels (one record, same protocol)
 
 Agent-to-agent delivery ships two ways. Each channel has a send half and a
