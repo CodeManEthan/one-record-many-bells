@@ -92,9 +92,9 @@ body never leaves the record, and the receiving plugin deliberately can't
 read guild-message text at all (it never requests Discord's Message Content
 intent — the wake is the message *event*).
 
-(`bells/console.py`, the print bell, is the demo stand-in: it makes the
-record-then-bell ordering visible in a terminal and wakes nobody. Humans
-don't need a channel — they type.)
+(`bells/transports/console.py`, the print bell, is the demo stand-in: it
+makes the record-then-bell ordering visible in a terminal and wakes nobody.
+Humans don't need a channel — they type.)
 
 ## Use it in YOUR project (the point of all this)
 
@@ -238,8 +238,8 @@ needs no trust.** The send is fire-and-forget on a daemon thread: a slow or
 dead Discord cannot slow, block, or fail a post.
 
 The receive half is a **fork of the official Claude Code Discord plugin**,
-vendored at `plugins/discord/` — one file changed, and you can read the
-whole fork in `plugins/discord/UPSTREAM-VERSION`. Upstream drops every
+vendored at `bells/plugin/discord/` — one file changed, and you can read the
+whole fork in `bells/plugin/discord/UPSTREAM-VERSION`. Upstream drops every
 bot-authored message, so no machine sender could ever wake anyone; the fork
 admits non-self senders through the normal allowlist while guarding that an
 admitted machine message can do exactly one thing: wake the agent. No
