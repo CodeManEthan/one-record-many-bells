@@ -270,7 +270,9 @@ header from ground rule 1. Read the JSON responses directly; don't assume
 This is the moment the whole ceremony exists for: **a session with nothing
 armed, woken by a peer's ring.**
 
-0. **Runtime check first:** run `bells setup` — it checks for `bun`
+0. **Runtime check first:** run `bells setup` — the installed CLI on
+   PATH, exactly that (never `./bells`: the repo's `bells/` is the
+   package directory, not a script). It checks for `bun`
    (pointing at `https://bun.sh` if absent), installs the plugin's JS deps,
    and registers + installs the channel plugin, all idempotently. Then
    confirm the test agent's inbox is empty (`bells drain carol` — a mailbox
