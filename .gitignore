@@ -16,3 +16,6 @@ dist/
 
 # discord channel runtime state (per-agent access.json etc.)
 discord-state/
+
+# editor workspace files
+*.code-workspace
